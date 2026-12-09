@@ -7,9 +7,33 @@ Your data, your password, and your Vercel environment variables are not part of 
 ## Before you update
 
 1. Read what changed on the releases page: https://github.com/alejandracabre/iquigai/releases
-2. Optional but safe: in the Neon console, create a branch of your database as a backup. If something goes wrong, you can restore from it.
+2. Download a backup: Settings > Data > Download backup. Optional but safe: in the Neon console, also create a branch of your database. If something goes wrong, you can restore from it.
 
-## If your repo is a fork
+Settings > Updates in your CRM shows the version you run, the latest release, and these steps with links to your own repo. A small "Update available" banner on the board tells you when there is a new one.
+
+## Update with the Run button (no git, no Terminal)
+
+Your repo has a workflow named **Update Iquigai CRM**. It works for forks and for repos made with the Deploy button.
+
+1. In Settings > Updates, click **Run the update**. It opens the workflow in your repo on GitHub. Without the link: open your repo on GitHub, click **Actions**, then **Update Iquigai CRM** in the list on the left.
+2. Click **Run workflow**. Leave the version empty for the latest release, or type one such as `v0.3.0-beta`. Click the green **Run workflow** button.
+3. Wait about a minute for the run to finish. It replaces your repo's files with the release, commits "Update Iquigai CRM to v0.x", and pushes. Vercel then deploys the new version and runs the database migrations.
+
+The workflow only runs when you click it. It never runs on a schedule.
+
+If the run fails with "This workflow cannot push to your repo": in your repo on GitHub, open **Settings > Actions > General > Workflow permissions**, choose **Read and write permissions**, click **Save**, and run it again.
+
+On a fork, GitHub turns Actions off at first. Open the **Actions** tab and click **I understand my workflows, go ahead and enable them**.
+
+Updating replaces all app files. Any changes you made to the code will be lost. Your data is not touched. (Files in `.github/workflows` are left as they are, because GitHub does not let a workflow change them. If you changed the code and want to keep it, use the git steps below instead.)
+
+To go back to an older version, type it in the version box and type `downgrade` in the confirm box. Without it, the run stops, because going back can break your database.
+
+No **Update Iquigai CRM** in your Actions tab? Your copy is older than the workflow. Update once with Sync fork or the git steps below, and the button is there from then on.
+
+The other ways below still work.
+
+## Other way: Sync fork (forks only)
 
 You have a fork if your repo page on GitHub says "forked from alejandracabre/iquigai" under its name.
 
@@ -17,7 +41,7 @@ You have a fork if your repo page on GitHub says "forked from alejandracabre/iqu
 2. Click **Sync fork**, then **Update branch**.
 3. Vercel starts a new production deploy. Database migrations run during that build.
 
-## If you used the Deploy button
+## Other way: git in a terminal
 
 The Deploy button makes a new repo that is not linked to iquigai, so GitHub has no Sync button. Do this once from a terminal on your computer. You need git installed.
 

@@ -44,8 +44,11 @@ import { formatDisplayDate } from "@/lib/dates";
 import { mcpDiscovery } from "@/lib/mcp-auth";
 import { listMcpActivity } from "@/lib/mcp-activity";
 import { listMcpConnections } from "@/lib/mcp-store";
-import { toolModes, WRITE_TOOLS, WRITE_TOOL_LABELS } from "@/lib/mcp-tools";
+import { TOOLS_VERSION, toolModes, WRITE_TOOLS, WRITE_TOOL_LABELS } from "@/lib/mcp-tools";
 import { appVersion } from "@/lib/app-version";
+import { UpdatesPanel } from "@/components/UpdatesPanel";
+import { latestRelease } from "@/lib/updates-store";
+import { updateWorkflowUrl } from "@/lib/updates";
 import { loadGeneralSettings } from "@/lib/general-settings";
 import { loadPipelineSettings } from "@/lib/pipeline-settings";
 
@@ -107,12 +110,13 @@ async function SettingsPage({
     db.masterCv.findUnique({ where: { id: 1 } }),
     googleCredentials(),
   ]);
-  const [merges, databaseBytes, pipelines, demoCount, general] = await Promise.all([
+  const [merges, databaseBytes, pipelines, demoCount, general, release] = await Promise.all([
     db.mergeLog.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),
     databaseSizeBytes(),
     loadPipelineSettings(),
     db.record.count({ where: { demo: true } }),
     loadGeneralSettings(),
+    latestRelease(),
   ]);
   const blobReady = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
   const [leadRules, examples, dismissed] = await Promise.all([loadLeadRules(), leadExampleRows(), dismissedRuleKeys()]);
@@ -255,6 +259,14 @@ async function SettingsPage({
             interviewAlerts={settings?.interviewAlerts ?? true}
             followUpCalendar={settings?.followUpCalendar ?? true}
             publicKey={process.env.VAPID_PUBLIC_KEY || null}
+          />
+        </SettingsPanel>
+        <SettingsPanel id="updates" title="Updates">
+          <UpdatesPanel
+            current={appVersion()}
+            toolsVersion={TOOLS_VERSION}
+            release={release}
+            workflowUrl={updateWorkflowUrl(process.env.VERCEL_GIT_REPO_OWNER, process.env.VERCEL_GIT_REPO_SLUG)}
           />
         </SettingsPanel>
         <SettingsPanel id="about" title="About">

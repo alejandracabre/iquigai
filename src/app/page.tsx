@@ -16,15 +16,32 @@ import { ruleBreach } from "@/lib/lead-rules";
 import { tileMatchScore } from "@/lib/tile-score";
 import { loadLeadRules } from "@/lib/lead-rules-store";
 import { loadPipelineSettings } from "@/lib/pipeline-settings";
+import { UpdateBanner } from "@/components/UpdateBanner";
+import { appVersion } from "@/lib/app-version";
+import { latestRelease } from "@/lib/updates-store";
+import { isNewer } from "@/lib/updates";
 
 export const maxDuration = 60;
 
 export default function Home({ searchParams }: PageProps<"/">) {
   return (
-    <Suspense fallback={<p className="px-4 py-8 text-sm text-ink-muted">Loading records...</p>}>
-      <BoardPage searchParams={searchParams} />
-    </Suspense>
+    <>
+      <Suspense fallback={null}>
+        <BoardUpdateBanner />
+      </Suspense>
+      <Suspense fallback={<p className="px-4 py-8 text-sm text-ink-muted">Loading records...</p>}>
+        <BoardPage searchParams={searchParams} />
+      </Suspense>
+    </>
   );
+}
+
+// Loads on its own, so a slow GitHub call never holds up the board.
+async function BoardUpdateBanner() {
+  const release = await latestRelease();
+  const current = appVersion();
+  if (!release || !isNewer(release.version, current)) return null;
+  return <UpdateBanner current={current} latest={release.version} />;
 }
 
 async function BoardPage({
