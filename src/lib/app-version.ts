@@ -1,12 +1,7 @@
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import pkg from "../../package.json";
 
+// The running version. Imported at build time, so it ships with the app.
 export function appVersion(): string {
-  try {
-    const raw = readFileSync(join(process.cwd(), "package.json"), "utf8");
-    const parsed = JSON.parse(raw) as { version?: unknown };
-    return typeof parsed.version === "string" && parsed.version.trim() ? parsed.version.trim() : "0.1.0";
-  } catch {
-    return "0.1.0";
-  }
+  const version = (pkg as { version?: unknown }).version;
+  return typeof version === "string" && version.trim() ? version.trim() : "0.0.0";
 }

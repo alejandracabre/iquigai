@@ -82,7 +82,7 @@ Your deploy is your own copy of this repo. To update:
 
 1. Read the release notes on the [releases page](https://github.com/alejandracabre/iquigai/releases).
 2. Back up your database: in the Neon console, create a branch of it.
-3. If your repo is a fork, open it on GitHub and click **Sync fork**, then **Update branch**. If you used the Deploy button, your repo is not a fork: follow the one-time steps in `docs/update.md`.
+3. In your CRM, open Settings > Updates and click **Run the update**. On GitHub, click **Run workflow**. Updating replaces all app files. Any changes you made to the code will be lost. Your data is not touched. No Run button yet? Use **Sync fork** (forks) or the one-time steps in `docs/update.md`.
 4. Vercel deploys the new version and runs the database migrations during the build.
 5. If the release notes say the tool list changed, remove the connector in your chat app and add it again.
 
