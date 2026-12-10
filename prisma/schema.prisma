@@ -333,8 +333,8 @@ model SyncState {
   lastCalendarCheckAt    DateTime?
   lastCalendarCheckError String?
   followUpCalendarId     String?
-  scoreTitles            String    @default("Senior Product Manager\nSenior PM\nStaff Product Manager\nStaff PM\nPrincipal Product Manager\nPrincipal PM\nGroup Product Manager\nGroup PM\nLead Product Manager\nLead PM\nHead of Product\nDirector of Product\nProduct Lead")
-  scorePlaces            String    @default("Montreal\nQuebec\nCanada")
+  scoreTitles            String    @default("")
+  scorePlaces            String    @default("")
 }
 
 model CalendarFollowUp {
@@ -397,7 +397,7 @@ model Offer {
   insuranceValue      Float?
   savingsBenefit      Float?
   unemploymentBenefit Float?
-  currency            String  @default("CAD")
+  currency            String  @default("")
   perks               String?
   notes               String?
 }
@@ -523,17 +523,17 @@ model LeadFeedback {
 
 model LeadPreference {
   id                 Int      @id @default(1)
-  roleTitles         String   @default("[\"Senior\",\"Staff\",\"Principal\",\"Lead\",\"Group PM\",\"Head of Product\",\"Director of Product\"]")
-  remoteOnly         Boolean  @default(true)
-  places             String   @default("[\"Montreal\",\"Quebec\"]")
-  skipTerms          String   @default("[\"product marketing\",\"product designer\",\"project manager\",\"product owner\",\"agency\",\"crypto\"]")
+  roleTitles         String   @default("[]")
+  remoteOnly         Boolean  @default(false)
+  places             String   @default("[]")
+  skipTerms          String   @default("[]")
   autoDisqualify     Boolean  @default(false)
   employeesMin       Int?
   employeesMax       Int?
   excludedIndustries String   @default("[]")
   minimumComp        Int?
-  hireProvince       String   @default("Quebec")
-  provinceRule       Boolean  @default(true)
+  hireProvince       String   @default("")
+  provinceRule       Boolean  @default(false)
   updatedAt          DateTime @updatedAt
 }
 

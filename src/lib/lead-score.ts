@@ -1,4 +1,4 @@
-import type { LeadRules } from "@/lib/lead-rules";
+import { hasLeadRules, NO_RULES_REASON, type LeadRules } from "@/lib/lead-rules";
 
 export const MIN_BAD_EXAMPLES = 10;
 export const SCORING_MODEL_DEFAULT = "claude-haiku-5-5";
@@ -58,6 +58,7 @@ export type ScoreLeadFacts = {
   employees: string | null;
   comp: string | null;
   fundingRound: string | null;
+  jobText?: string | null;
 };
 
 export function scoringModel(value = process.env.ANTHROPIC_SCORING_MODEL): string {
@@ -74,7 +75,24 @@ export function modelRate(model: string, inputTokens = 0): { inputPerMillion: nu
   return { inputPerMillion: row.inputPerMillion, outputPerMillion: row.outputPerMillion };
 }
 
-export function decideLeadScore(input: { badExampleCount: number; rule: string | null }): LeadScoreResult | "ask-model" {
+// Without lead rules the model scores from the job description and the
+// Master CV only, so it needs at least one of them.
+export function decideLeadScore(input: {
+  badExampleCount: number;
+  rule: string | null;
+  noRules?: boolean;
+  hasFitText?: boolean;
+}): LeadScoreResult | "ask-model" {
+  if (input.noRules) {
+    if (input.hasFitText) return "ask-model";
+    return {
+      score: null,
+      verdict: "unsure",
+      reasons: [NO_RULES_REASON, "Add a job description or your Master CV so your AI can score this lead."],
+      confidence: "low",
+      usedModel: false,
+    };
+  }
   if (input.rule) {
     return {
       score: 10,
@@ -96,7 +114,13 @@ export function decideLeadScore(input: { badExampleCount: number; rule: string |
   return "ask-model";
 }
 
-export function leadScoreFromModel(parsed: { score: number; verdict: LeadVerdictGuess; reasons: [string, string] }): LeadScoreResult {
+export function leadScoreFromModel(
+  parsed: { score: number; verdict: LeadVerdictGuess; reasons: [string, string] },
+  options: { noRules?: boolean } = {},
+): LeadScoreResult {
+  if (options.noRules) {
+    return { score: parsed.score, verdict: parsed.verdict, reasons: [...parsed.reasons, NO_RULES_REASON], confidence: "low", usedModel: true };
+  }
   return {
     score: parsed.score,
     verdict: parsed.verdict,
@@ -104,6 +128,29 @@ export function leadScoreFromModel(parsed: { score: number; verdict: LeadVerdict
     confidence: "high",
     usedModel: true,
   };
+}
+
+export function needsFitOnlyScore(rules: LeadRules): boolean {
+  return !hasLeadRules(rules);
+}
+
+// Used when no lead rules are set: the job description and the Master CV only.
+export function fitOnlyPrompt(input: { lead: ScoreLeadFacts; masterCv: string }): string {
+  const job = (input.lead.jobText || input.lead.description || "").replace(/\s+/g, " ").trim();
+  return [
+    "Score from 0 to 100 how well this role fits the person, using only the job description and their Master CV below.",
+    "There are no lead rules yet, so do not guess preferences about location, size, or pay.",
+    "Reply with JSON only: {\"score\":0,\"verdict\":\"unsure\",\"reasons\":[\"\",\"\"]}.",
+    "verdict is good, bad, or unsure. reasons is exactly 2 short sentences. No em dashes.",
+    "",
+    "Lead:",
+    `Company: ${input.lead.company}`,
+    `Role: ${input.lead.role || "unknown"}`,
+    `Job description: ${job.slice(0, 6000) || "none"}`,
+    "",
+    "Master CV:",
+    input.masterCv.trim().slice(0, 12000) || "none",
+  ].join("\n");
 }
 
 export function parseLeadScore(raw: string): { score: number; verdict: LeadVerdictGuess; reasons: [string, string] } | null {
@@ -169,8 +216,11 @@ export function leadScorePrompt(input: {
   return lines.join("\n");
 }
 
-export function rescoreNote(input: { leads: number; modelCalls: number; badExamples: number; ruleSkips: number }): string {
+export function rescoreNote(input: { leads: number; modelCalls: number; badExamples: number; ruleSkips: number; noRules?: boolean }): string {
   if (input.leads === 0) return "No leads on the board to rescore.";
+  if (input.noRules) {
+    return `No lead rules yet, so the model scores from the job description and your Master CV only. ${input.modelCalls} of ${input.leads} would call the model.`;
+  }
   if (input.badExamples < MIN_BAD_EXAMPLES) {
     const rules = input.ruleSkips ? ` ${input.ruleSkips} break a rule and get a rule score instead.` : "";
     return `Fewer than 10 bad examples, so this marks them low confidence and does not call the model.${rules}`;

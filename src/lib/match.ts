@@ -28,7 +28,10 @@ export function jobDescriptionText(input: {
   return { text, key: `role:${textKey(text)}` };
 }
 
-export const DEFAULT_SCORE_TITLES = [
+// The scoring filter that shipped as the default up to v0.2.1. It came from
+// the original setup. Only used to spot installs that still have it, so
+// Settings can offer to clear it. A new install starts empty.
+export const PRESET_SCORE_TITLES = [
   "Senior Product Manager",
   "Senior PM",
   "Staff Product Manager",
@@ -44,16 +47,21 @@ export const DEFAULT_SCORE_TITLES = [
   "Product Lead",
 ];
 
-export const DEFAULT_SCORE_PLACES = ["Montreal", "Quebec", "Canada"];
+export const PRESET_SCORE_PLACES = ["Montreal", "Quebec", "Canada"];
 
 export type ScoringFilter = { titles: string[]; places: string[] };
 
 export function defaultScoringFilter(): ScoringFilter {
-  return { titles: [...DEFAULT_SCORE_TITLES], places: [...DEFAULT_SCORE_PLACES] };
+  return { titles: [], places: [] };
 }
 
-export function scoringLines(value: string | null | undefined, fallback: string[]): string[] {
-  if (value == null) return [...fallback];
+export function isPresetScoringFilter(filter: ScoringFilter): boolean {
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((item, index) => item === b[index]);
+  return same(filter.titles, PRESET_SCORE_TITLES) && same(filter.places, PRESET_SCORE_PLACES);
+}
+
+export function scoringLines(value: string | null | undefined): string[] {
+  if (value == null) return [];
   return value
     .split(/\n/)
     .map((line) => line.trim())
@@ -72,6 +80,8 @@ export function passesCheapMatch(
 function titleHits(title: string, phrases: string[]): boolean {
   if (!isPmTitle(title)) return false;
   const folded = fold(title);
+  // No titles yet: every product role counts.
+  if (!phrases.some((phrase) => fold(phrase).trim())) return true;
   return phrases.some((phrase) => {
     const clean = fold(phrase);
     if (!clean) return false;
@@ -81,6 +91,8 @@ function titleHits(title: string, phrases: string[]): boolean {
 }
 
 function placeOk(remote: string | null, location: string | null, places: string[]): boolean {
+  // No places yet: location does not filter anything.
+  if (!places.some((place) => fold(place).trim())) return true;
   const text = fold(`${location ?? ""}`.replace(/\s+/g, " ").trim());
   if (remote === "yes" || /\bremote\b|\bhybrid\b/i.test(text)) return true;
   if (places.some((place) => hasPlace(text, place))) return true;

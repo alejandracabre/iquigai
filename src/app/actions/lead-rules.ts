@@ -3,6 +3,10 @@
 import { revalidatePath } from "next/cache";
 import { dismissedRuleKeys, dismissRule, leadExampleRows, loadLeadRules, saveLeadRules as writeRules } from "@/lib/lead-rules-store";
 import { suggestRules, type LeadRules } from "@/lib/lead-rules";
+import { assertLocalWriteAllowed } from "@/lib/database-host";
+import { db } from "@/lib/db";
+import { PRESET_NOTICE_KEY, presetClearPlan, presetNotice } from "@/lib/preset-notice";
+import { readScoringFilter } from "@/lib/scoring-filter";
 
 export async function saveLeadRules(input: {
   roleTitles: string;
@@ -27,7 +31,7 @@ export async function saveLeadRules(input: {
     excludedIndustries: splitList(input.excludedIndustries),
     minimumComp: numberOrNull(input.minimumComp),
     autoDisqualify: input.autoDisqualify,
-    hireProvince: input.hireProvince.trim() || "Quebec",
+    hireProvince: input.hireProvince.trim(),
     provinceRule: input.provinceRule,
   };
   await writeRules(rules);
@@ -61,4 +65,26 @@ function numberOrNull(value: string): number | null {
   if (!trimmed) return null;
   const number = Number(trimmed);
   return Number.isFinite(number) ? Math.round(number) : null;
+}
+
+export async function keepPresetDefaults(): Promise<void> {
+  assertLocalWriteAllowed();
+  await dismissRule(PRESET_NOTICE_KEY);
+  revalidatePath("/settings");
+}
+
+export async function clearPresetDefaults(): Promise<void> {
+  assertLocalWriteAllowed();
+  const [rules, filter, dismissed] = await Promise.all([loadLeadRules(), readScoringFilter(), dismissedRuleKeys()]);
+  const plan = presetClearPlan(presetNotice({ rules, filter, dismissed }));
+  if (plan.rules) await writeRules(plan.rules);
+  if (plan.filter) {
+    await db.syncState.upsert({
+      where: { id: 1 },
+      create: { id: 1, scoreTitles: plan.filter.titles, scorePlaces: plan.filter.places },
+      update: { scoreTitles: plan.filter.titles, scorePlaces: plan.filter.places },
+    });
+  }
+  await dismissRule(PRESET_NOTICE_KEY);
+  revalidatePath("/settings");
 }

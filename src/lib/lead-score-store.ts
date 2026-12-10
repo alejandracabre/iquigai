@@ -13,7 +13,7 @@ import {
   type ScoreExample,
   type ScoreLeadFacts,
 } from "@/lib/lead-score";
-import { likeLines, ruleBreach, type LeadFacts } from "@/lib/lead-rules";
+import { hasLeadRules, likeLines, ruleBreach, type LeadFacts } from "@/lib/lead-rules";
 import { leadExampleRows, loadLeadRules } from "@/lib/lead-rules-store";
 import { askLeadScore } from "@/lib/lead-score-ai";
 import {
@@ -32,6 +32,7 @@ type ScoreContext = {
   good: ScoreExample[];
   bad: ScoreExample[];
   badCount: number;
+  masterCv: string;
 };
 
 // Company facts (name, what they do, HQ, size, funding, remote policy) live
@@ -107,8 +108,9 @@ export async function previewLeadRescore() {
   let modelCalls = 0;
   let ruleSkips = 0;
   for (const lead of leads) {
-    const rule = ruleBreach(factsOf(lead).facts, context.rules);
-    const decision = decideLeadScore({ badExampleCount: context.badCount, rule });
+    const input = factsOf(lead);
+    const rule = ruleBreach(input.facts, context.rules);
+    const decision = decideLeadScore({ badExampleCount: context.badCount, rule, ...fitInputs(context, input.lead) });
     if (decision === "ask-model") modelCalls += 1;
     else if (rule) ruleSkips += 1;
   }
@@ -127,7 +129,7 @@ export async function previewLeadRescore() {
     low: estimate.low,
     high: estimate.high,
     blocked,
-    note: rescoreNote({ leads: leads.length, modelCalls, badExamples: context.badCount, ruleSkips }),
+    note: rescoreNote({ leads: leads.length, modelCalls, badExamples: context.badCount, ruleSkips, noRules: !hasLeadRules(context.rules) }),
   };
 }
 
@@ -356,7 +358,7 @@ function byWords(by: string): string {
 }
 
 async function scoringContext(): Promise<ScoreContext> {
-  const [rules, goodRows, badRows, badCount, examples] = await Promise.all([
+  const [rules, goodRows, badRows, badCount, examples, cv] = await Promise.all([
     loadLeadRules(),
     db.leadFeedback.findMany({
       where: { verdict: "good" },
@@ -372,8 +374,10 @@ async function scoringContext(): Promise<ScoreContext> {
     }),
     db.leadFeedback.count({ where: { verdict: "bad" } }),
     leadExampleRows(),
+    db.masterCv.findUnique({ where: { id: 1 }, select: { text: true } }),
   ]);
   return {
+    masterCv: cv?.text ?? "",
     rules,
     likes: likeLines(examples),
     good: goodRows.map(exampleFrom).filter((row): row is ScoreExample => row !== null),
@@ -392,9 +396,10 @@ async function computeScore(
   input: { facts: LeadFacts; lead: ScoreLeadFacts },
 ): Promise<{ result: LeadScoreResult; cost: number | null }> {
   const rule = ruleBreach(input.facts, context.rules);
-  const decision = decideLeadScore({ badExampleCount: context.badCount, rule });
+  const decision = decideLeadScore({ badExampleCount: context.badCount, rule, ...fitInputs(context, input.lead) });
   if (decision !== "ask-model") return { result: decision, cost: 0 };
   const asked = await askLeadScore({
+    masterCv: context.masterCv,
     rules: context.rules,
     likes: context.likes,
     good: context.good,
@@ -441,8 +446,15 @@ function factsOf(record: {
       employees: record.employees,
       comp: record.comp,
       fundingRound: record.fundingRound,
+      jobText: record.jobText ?? null,
     },
   };
+}
+
+function fitInputs(context: ScoreContext, lead: ScoreLeadFacts): { noRules: boolean; hasFitText: boolean } {
+  const noRules = !hasLeadRules(context.rules);
+  const hasFitText = Boolean(context.masterCv.trim() || lead.jobText?.trim() || lead.description?.trim());
+  return { noRules, hasFitText };
 }
 
 function stored(result: LeadScoreResult) {

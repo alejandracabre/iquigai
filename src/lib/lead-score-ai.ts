@@ -1,6 +1,6 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { anthropicApiKey } from "@/lib/anthropic-key";
-import { leadScorePrompt, parseLeadScore, scoringCost, scoringModel, type LeadScoreResult, type ScoreExample, type ScoreLeadFacts, leadScoreFromModel } from "@/lib/lead-score";
+import { fitOnlyPrompt, leadScorePrompt, needsFitOnlyScore, parseLeadScore, scoringCost, scoringModel, type LeadScoreResult, type ScoreExample, type ScoreLeadFacts, leadScoreFromModel } from "@/lib/lead-score";
 import type { LeadRules } from "@/lib/lead-rules";
 
 export async function askLeadScore(input: {
@@ -9,7 +9,9 @@ export async function askLeadScore(input: {
   good: ScoreExample[];
   bad: ScoreExample[];
   lead: ScoreLeadFacts;
+  masterCv?: string;
 }): Promise<{ score: LeadScoreResult; cost: number | null }> {
+  const noRules = needsFitOnlyScore(input.rules);
   const apiKey = anthropicApiKey();
   if (!apiKey) throw new Error("AI key missing");
   const client = new Anthropic({ apiKey });
@@ -17,14 +19,14 @@ export async function askLeadScore(input: {
     model: scoringModel(),
     max_tokens: 200,
     system: "You score one lead. Reply with JSON only. No em dashes.",
-    messages: [{ role: "user", content: leadScorePrompt(input) }],
+    messages: [{ role: "user", content: noRules ? fitOnlyPrompt({ lead: input.lead, masterCv: input.masterCv ?? "" }) : leadScorePrompt(input) }],
   });
   const raw = response.content.map((block) => (block.type === "text" ? block.text : "")).join("\n");
   const parsed = parseLeadScore(raw);
   if (!parsed) throw new Error("The lead score did not come back in a usable form.");
   const usage = response.usage;
   return {
-    score: leadScoreFromModel(parsed),
+    score: leadScoreFromModel(parsed, { noRules }),
     cost: scoringCost({ inputTokens: usage?.input_tokens ?? 0, outputTokens: usage?.output_tokens ?? 0 }),
   };
 }

@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { quoteAiSpend, recordAiRun } from "@/lib/ai-spend";
+import { tidyCvText } from "@/lib/cv-tidy";
 import { addUsageInto, costFromUsage, emptyUsage } from "@/lib/ai-prices";
 import { assertLocalWriteAllowed } from "@/lib/database-host";
 import { cardView } from "@/lib/company-store";
@@ -67,6 +68,18 @@ export async function saveMasterCv(text: string) {
   if (clean.length < 40) throw new Error("Paste more of your Master CV. A few lines is not enough to score against.");
   await db.masterCv.upsert({ where: { id: 1 }, create: { id: 1, text: clean }, update: { text: clean } });
   revalidatePath("/settings");
+}
+
+export async function tidyMasterCv(text: string): Promise<string> {
+  assertLocalWriteAllowed();
+  const clean = text.replace(/\u0000/g, "").trim();
+  if (clean.length < 40) throw new Error("Add more of your CV before tidying it.");
+  const quote = await quoteAiSpend("cv", 1);
+  if (quote.blocked) throw new Error(quote.blocked);
+  const tidied = await tidyCvText(clean);
+  if (!tidied.text) throw new Error("The tidied CV came back empty.");
+  await recordAiRun({ kind: "cv", items: 1, costUsd: costFromUsage(tidied.usage), note: "Tidy Master CV" });
+  return tidied.text;
 }
 
 export async function readMasterCv() {

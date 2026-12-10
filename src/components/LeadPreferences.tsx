@@ -42,27 +42,28 @@ export function LeadPreferences({
         <h3 className="font-semibold">Rules I set</h3>
         <label className="flex flex-col gap-1">
           Role must contain
-          <input name="roleTitles" defaultValue={rules.roleTitles.join(", ")} className="rounded-lg border border-line bg-card px-3 py-2" />
+          <input name="roleTitles" defaultValue={rules.roleTitles.join(", ")} placeholder="For example Senior, Lead" className="rounded-lg border border-line bg-card px-3 py-2" />
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="locationRule" defaultChecked={rules.locationRule} />
-          Remote in Canada or worldwide, US remote that hires in Canada, or one of these places
+          Location rule: only roles in my locations, or remote worldwide
+        </label>
+        <label className="flex flex-col gap-1">
+          My locations
+          <span className="text-ink-muted">Where you can work: cities, regions or countries, separated by commas. Remote roles limited to other places are skipped.</span>
+          <input name="places" defaultValue={rules.places.join(", ")} placeholder="For example Lisbon, Portugal, European Union" className="rounded-lg border border-line bg-card px-3 py-2" />
         </label>
         <label className="flex items-center gap-2">
           <input type="checkbox" name="provinceRule" defaultChecked={rules.provinceRule} />
-          Must hire in my province
+          Must hire in my province (Canada)
         </label>
         <label className="flex flex-col gap-1">
           Province
-          <input name="hireProvince" defaultValue={rules.hireProvince} className="rounded-lg border border-line bg-card px-3 py-2" />
-        </label>
-        <label className="flex flex-col gap-1">
-          Places
-          <input name="places" defaultValue={rules.places.join(", ")} className="rounded-lg border border-line bg-card px-3 py-2" />
+          <input name="hireProvince" defaultValue={rules.hireProvince} placeholder="For example Ontario" className="rounded-lg border border-line bg-card px-3 py-2" />
         </label>
         <label className="flex flex-col gap-1">
           Skip
-          <input name="skipTerms" defaultValue={rules.skipTerms.join(", ")} className="rounded-lg border border-line bg-card px-3 py-2" />
+          <input name="skipTerms" defaultValue={rules.skipTerms.join(", ")} placeholder="Words that rule a lead out" className="rounded-lg border border-line bg-card px-3 py-2" />
         </label>
         <div className="grid grid-cols-2 gap-2">
           <label className="flex flex-col gap-1">
