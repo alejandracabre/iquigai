@@ -27,6 +27,9 @@ export function ScoringFilterForm({ titles, places }: { titles: string; places: 
 
   return (
     <div className="flex flex-col gap-3 px-3 py-3 text-sm">
+      {!titles.trim() && !places.trim() ? (
+        <p>Add the titles and places you want. Until then, every product role counts, wherever it is.</p>
+      ) : null}
       <p className="text-ink-muted">A role is scored when the title matches a line here, and it is remote, hybrid, in one of the places, or it never says where. Onsite roles outside those places are skipped.</p>
       <label className="flex flex-col gap-1">
         <span>Titles</span>

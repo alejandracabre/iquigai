@@ -42,7 +42,25 @@ export type ExampleRow = {
 
 export type RuleSuggestion = { key: string; text: string; patch: Partial<LeadRules> };
 
+// A new install starts with no rules. Each person adds their own.
 export const DEFAULT_LEAD_RULES: LeadRules = {
+  roleTitles: [],
+  places: [],
+  locationRule: false,
+  employeesMin: null,
+  employeesMax: null,
+  skipTerms: [],
+  excludedIndustries: [],
+  minimumComp: null,
+  autoDisqualify: false,
+  hireProvince: "",
+  provinceRule: false,
+};
+
+// The rules that shipped as defaults up to v0.2.1. They came from the
+// original setup. Only used to spot installs that still have them, so
+// Settings can offer to clear them. Never applied to anything.
+export const PRESET_LEAD_RULES: LeadRules = {
   roleTitles: ["Senior", "Staff", "Principal", "Lead", "Group PM", "Head of Product", "Director of Product"],
   places: ["Montreal", "Quebec"],
   locationRule: true,
@@ -56,7 +74,52 @@ export const DEFAULT_LEAD_RULES: LeadRules = {
   provinceRule: true,
 };
 
+export const NO_RULES_REASON = "No lead rules yet.";
+
+// True when at least one rule would change a score.
+export function hasLeadRules(rules: LeadRules): boolean {
+  return (
+    rules.roleTitles.length > 0 ||
+    rules.places.length > 0 ||
+    rules.skipTerms.length > 0 ||
+    rules.excludedIndustries.length > 0 ||
+    rules.locationRule ||
+    (rules.provinceRule && rules.hireProvince.trim() !== "") ||
+    rules.employeesMin != null ||
+    rules.employeesMax != null ||
+    rules.minimumComp != null
+  );
+}
+
+// True only when every saved value is exactly the old shipped default.
+export function isPresetLeadRules(rules: LeadRules): boolean {
+  const same = (a: string[], b: string[]) => a.length === b.length && a.every((item, index) => item === b[index]);
+  const preset = PRESET_LEAD_RULES;
+  return (
+    same(rules.roleTitles, preset.roleTitles) &&
+    same(rules.places, preset.places) &&
+    same(rules.skipTerms, preset.skipTerms) &&
+    same(rules.excludedIndustries, preset.excludedIndustries) &&
+    rules.locationRule === preset.locationRule &&
+    rules.employeesMin === preset.employeesMin &&
+    rules.employeesMax === preset.employeesMax &&
+    rules.minimumComp === preset.minimumComp &&
+    rules.autoDisqualify === preset.autoDisqualify &&
+    rules.hireProvince === preset.hireProvince &&
+    rules.provinceRule === preset.provinceRule
+  );
+}
+
 const DAY = 24 * 60 * 60 * 1000;
+const SENIOR_WORDS = ["Senior", "Staff", "Principal", "Lead", "Head of", "Director"];
+
+// The highest comp among leads you turned down as too low, rounded up to the
+// next 10,000. Null when none of them had a comp you could read.
+function compFloor(rows: ExampleRow[]): number | null {
+  const values = rows.map((row) => annualComp(row.snapshot.comp ?? null)).filter((value): value is number => value != null);
+  if (!values.length) return null;
+  return Math.ceil(Math.max(...values) / 10000) * 10000;
+}
 
 export function ruleBreach(facts: LeadFacts, rules: LeadRules): string | null {
   const skipped = skipBreach(facts, rules);
@@ -105,13 +168,13 @@ export function suggestRules(rows: ExampleRow[], dismissed: string[], now: Date)
   };
   const count = (reason: string) => counts.get(reason)?.length ?? 0;
   if (count("Not remote") >= 5) {
-    add({ key: "Not remote", text: `You disqualified ${count("Not remote")} leads as Not remote. Add a rule: remote in Canada or worldwide?`, patch: { locationRule: true } });
+    add({ key: "Not remote", text: `You disqualified ${count("Not remote")} leads as Not remote. Add a rule: remote, or in one of your places?`, patch: { locationRule: true } });
   }
   if (count("Too junior") >= 5) {
     add({
       key: "Too junior",
-      text: `You disqualified ${count("Too junior")} leads as Too junior. Add a rule: role must contain Senior, Staff, Principal, Lead, Group PM, Head of Product, or Director of Product?`,
-      patch: { roleTitles: DEFAULT_LEAD_RULES.roleTitles },
+      text: `You disqualified ${count("Too junior")} leads as Too junior. Add a rule: role must contain ${SENIOR_WORDS.join(", ")}?`,
+      patch: { roleTitles: SENIOR_WORDS },
     });
   }
   const early = counts.get("Company too early") ?? [];
@@ -131,11 +194,12 @@ export function suggestRules(rows: ExampleRow[], dismissed: string[], now: Date)
     });
   }
   const lowComp = counts.get("Comp too low") ?? [];
-  if (lowComp.length >= 5) {
+  const floor = compFloor(lowComp);
+  if (lowComp.length >= 5 && floor != null) {
     add({
       key: "Comp too low",
-      text: `You disqualified ${lowComp.length} leads as Comp too low. Add a rule: comp at least 150000?`,
-      patch: { minimumComp: 150000 },
+      text: `You disqualified ${lowComp.length} leads as Comp too low. Add a rule: comp at least ${floor}?`,
+      patch: { minimumComp: floor },
     });
   }
   const industries = new Map<string, number>();
@@ -326,12 +390,14 @@ function locationBreach(facts: LeadFacts, rules: LeadRules): string | null {
   const blob = fold([facts.hq, facts.remotePolicy].filter(Boolean).join(" "));
   if (rules.places.some((place) => word(blob, fold(place)))) return null;
   const remote = facts.remote === "yes" || /\bremote\b/.test(blob);
-  const canada = /\bcanada\b|\bcanadian\b/.test(blob);
   const worldwide = /\bworldwide\b|\bglobal\b|\banywhere\b/.test(blob);
   const us = /\bunited states\b|\busa\b|\bu\.s\b|\bus only\b/.test(blob) || /\b(new york|san francisco|seattle|austin|boston|california)\b/.test(blob);
-  const other = /\b(london|united kingdom|\buk\b|germany|berlin|france|paris|india|australia|singapore|dublin|amsterdam)\b/.test(blob);
+  const other = /\b(canada|canadian|toronto|vancouver|london|united kingdom|\buk\b|germany|berlin|france|paris|spain|mexico|brazil|india|australia|singapore|dublin|amsterdam)\b/.test(blob);
+  // Your own locations were checked above. A remote role is fine when it is
+  // worldwide or does not say where; it breaks the rule when it is limited to
+  // somewhere else.
   if (remote) {
-    if (!blob || worldwide || canada || (us && canada)) return null;
+    if (!blob || worldwide) return null;
     if (us || other) return "Rule: location";
     return null;
   }
@@ -385,4 +451,12 @@ function annualComp(value: string | null): number | null {
   if (match[2]) return Math.round(amount * 1000);
   if (amount >= 1000) return Math.round(amount);
   return null;
+}
+
+export const NO_RULES_HINT =
+  "No lead rules yet. Score from the job description and the Master CV (get_anti_cv) only, and say No lead rules yet in the reasons. The user can add rules in Settings > Lead preferences.";
+
+// What get_lead_preferences returns. Empty values plus a hint when nothing is set.
+export function leadPreferencesView(rules: LeadRules): LeadRules & { hint?: string } {
+  return hasLeadRules(rules) ? rules : { ...rules, hint: NO_RULES_HINT };
 }

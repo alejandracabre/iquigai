@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DEFAULT_LEAD_RULES } from "./lead-rules";
+import { DEFAULT_LEAD_RULES, NO_RULES_REASON } from "./lead-rules";
 import {
+  fitOnlyPrompt,
+  leadScoreFromModel,
   decideLeadScore,
   formatScoreCost,
   modelRate,
@@ -127,4 +129,24 @@ test("new lead suggestions sort by score and other queue items stay after them",
     { kind: "new_lead", leadScore: 20, id: "low" },
   ]);
   assert.deepEqual(sorted.map((item) => item.id), ["high", "low", "unsure", "touch", "move"]);
+});
+
+test("with no lead rules the model scores from the job description and Master CV", () => {
+  assert.equal(decideLeadScore({ badExampleCount: 0, rule: null, noRules: true, hasFitText: true }), "ask-model");
+  const none = decideLeadScore({ badExampleCount: 0, rule: null, noRules: true, hasFitText: false });
+  assert.notEqual(none, "ask-model");
+  if (none !== "ask-model") {
+    assert.equal(none.reasons[0], NO_RULES_REASON);
+    assert.equal(none.usedModel, false);
+  }
+  const scored = leadScoreFromModel({ score: 72, verdict: "good", reasons: ["Strong overlap.", "Same domain."] }, { noRules: true });
+  assert.deepEqual(scored.reasons, ["Strong overlap.", "Same domain.", "No lead rules yet."]);
+  const prompt = fitOnlyPrompt({
+    lead: { company: "Northwind", role: "Product manager", description: null, remote: null, hq: null, employees: null, comp: null, fundingRound: null, jobText: "Own the roadmap." },
+    masterCv: "Led a roadmap for five years.",
+  });
+  assert.match(prompt, /Own the roadmap\./);
+  assert.match(prompt, /Led a roadmap for five years\./);
+  assert.doesNotMatch(prompt, /Places:|Montreal|\u2014/);
+  assert.match(rescoreNote({ leads: 3, modelCalls: 3, badExamples: 0, ruleSkips: 0, noRules: true }), /No lead rules yet/);
 });

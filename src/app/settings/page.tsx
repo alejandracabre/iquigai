@@ -30,7 +30,11 @@ import { databaseSizeLabel } from "@/lib/zip-store";
 import { loadDue } from "@/lib/due";
 import { gmailAddress } from "@/lib/gmail-api";
 import { readTemplates } from "@/lib/journey-store";
-import { DEFAULT_SCORE_PLACES, DEFAULT_SCORE_TITLES, scoringLines } from "@/lib/match";
+import { scoringLines } from "@/lib/match";
+import { PresetNotice } from "@/components/PresetNotice";
+import { anthropicApiKey } from "@/lib/anthropic-key";
+import { presetNotice } from "@/lib/preset-notice";
+import { hasLeadRules } from "@/lib/lead-rules";
 import { GOOGLE_SCOPES, GOOGLE_SCOPE_LABELS } from "@/lib/google";
 import { googleCredentials } from "@/lib/google-credentials";
 import { googleCallbackUrl } from "@/lib/public-url";
@@ -121,6 +125,9 @@ async function SettingsPage({
   const blobReady = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
   const [leadRules, examples, dismissed] = await Promise.all([loadLeadRules(), leadExampleRows(), dismissedRuleKeys()]);
   const leadSuggestions = suggestRules(examples, dismissed, new Date());
+  const scoreTitles = scoringLines(sync?.scoreTitles);
+  const scorePlaces = scoringLines(sync?.scorePlaces);
+  const preset = presetNotice({ rules: leadRules, filter: { titles: scoreTitles, places: scorePlaces }, dismissed });
   const leadLikes = likeLines(examples);
   const account = google ? await connectedAccount() : { email: null, scopes: [] as string[] };
   const permissions: Permission[] = GOOGLE_SCOPES.map((scope) => ({
@@ -133,6 +140,7 @@ async function SettingsPage({
       <AppHeader inboxCount={inboxCount} />
       <MainNav inboxCount={inboxCount} />
       <div className="flex flex-col gap-2">
+        {preset ? <PresetNotice /> : null}
         <SettingsPanel id="general" title="General">
           <GeneralSettingsForm crmName={general.name} ownerName={general.ownerVoiceName} ownerSiteUrl={general.ownerSiteUrl} />
         </SettingsPanel>
@@ -203,7 +211,7 @@ async function SettingsPage({
           />
         </SettingsPanel>
         <SettingsPanel id="cv" title="Master CV">
-          <MasterCvForm initial={masterCv?.text ?? ""} />
+          <MasterCvForm initial={masterCv?.text ?? ""} aiReady={Boolean(anthropicApiKey())} />
         </SettingsPanel>
         <SettingsPanel id="leads" title="Lead preferences">
           <p className="mb-3 text-sm">
@@ -211,13 +219,14 @@ async function SettingsPage({
               See disqualified leads
             </Link>
           </p>
+          {hasLeadRules(leadRules) ? null : <p className="mb-3 text-sm text-ink-muted">Add your lead rules. Your AI uses them to score new leads.</p>}
           <LeadPreferences rules={leadRules} suggestions={leadSuggestions} likes={leadLikes} />
           <RescoreLeads />
         </SettingsPanel>
         <SettingsPanel id="scoring" title="Scoring filter">
           <ScoringFilterForm
-            titles={scoringLines(sync?.scoreTitles, DEFAULT_SCORE_TITLES).join("\n")}
-            places={scoringLines(sync?.scorePlaces, DEFAULT_SCORE_PLACES).join("\n")}
+            titles={scoreTitles.join("\n")}
+            places={scorePlaces.join("\n")}
           />
         </SettingsPanel>
         <SettingsPanel id="process" title="Process steps">
@@ -274,6 +283,9 @@ async function SettingsPage({
             <p>Version {appVersion()}</p>
             <a href="https://iquigai.com" target="_blank" rel="noopener noreferrer" className="w-fit text-accent hover:underline">
               iquigai.com
+            </a>
+            <a href="https://iquigai.com/ideas" target="_blank" rel="noopener noreferrer" className="w-fit text-accent hover:underline">
+              Request a feature
             </a>
           </div>
         </SettingsPanel>

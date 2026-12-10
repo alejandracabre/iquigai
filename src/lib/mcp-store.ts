@@ -14,6 +14,7 @@ import { fullName, linkedInProfileUrl, relationshipOf, splitPersonName } from "@
 import { getPerson, linkPerson, listPeople } from "@/lib/people-store";
 import { closeJourney, completeJourneyStep, focusJourneyStep, loadJourneyView } from "@/lib/journey-store";
 import { loadLeadRules } from "@/lib/lead-rules-store";
+import { leadPreferencesView } from "@/lib/lead-rules";
 import { parseAliases } from "@/lib/aliases";
 import {
   AUTH_CODE_TTL_MS,
@@ -71,7 +72,7 @@ export async function mcpDependencies(): Promise<McpDeps> {
     listDue: listDueCards,
     listSuggestions,
     getMetrics,
-    getLeadPreferences: async () => loadLeadRules(),
+    getLeadPreferences: async () => leadPreferencesView(await loadLeadRules()),
     getAntiCv,
     searchPeople: searchPeopleTool,
     getPerson: getPersonTool,

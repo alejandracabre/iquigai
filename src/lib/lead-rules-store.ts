@@ -15,7 +15,7 @@ export async function loadLeadRules(): Promise<LeadRules> {
     excludedIndustries: parseList(row.excludedIndustries),
     minimumComp: row.minimumComp,
     autoDisqualify: row.autoDisqualify,
-    hireProvince: row.hireProvince || DEFAULT_LEAD_RULES.hireProvince,
+    hireProvince: row.hireProvince,
     provinceRule: row.provinceRule,
   };
 }
@@ -31,7 +31,7 @@ export async function saveLeadRules(rules: LeadRules): Promise<void> {
     employeesMax: rules.employeesMax,
     excludedIndustries: JSON.stringify(rules.excludedIndustries.map((item) => item.trim()).filter(Boolean)),
     minimumComp: rules.minimumComp,
-    hireProvince: rules.hireProvince.trim() || DEFAULT_LEAD_RULES.hireProvince,
+    hireProvince: rules.hireProvince.trim(),
     provinceRule: rules.provinceRule,
   };
   await db.leadPreference.upsert({ where: { id: 1 }, create: { id: 1, ...data }, update: data });
