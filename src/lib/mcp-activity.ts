@@ -281,7 +281,8 @@ export async function trackMcpWrite<T>(tool: string, detail: string, recordId: s
   const undo = withNotes(id ? undoFor(before, after) : null, id ?? "", notes);
   if (!undo) return result;
   const company = textField(after?.fields.company) || textField(after?.fields.name) || textField(before?.fields.company) || "a card";
-  const moved = readMovedStage(result);
+  const movedKey = readMovedStage(result);
+  const moved = movedKey ? await shownStage(textField(after?.fields.pipeline) || "job", movedKey) : null;
   const db = await database();
   await db.mcpActivity.create({
     data: {
@@ -489,4 +490,14 @@ function dateOrNull(value: string | null): Date | null {
 async function database(): Promise<PrismaClient> {
   const { db } = await import("@/lib/db");
   return db;
+}
+
+// The activity line uses the custom column name, if there is one.
+async function shownStage(pipeline: string, stage: string): Promise<string> {
+  try {
+    const [{ loadStageNames }, { stageLabel }] = await Promise.all([import("@/lib/stage-names-store"), import("@/lib/stage-names")]);
+    return stageLabel(await loadStageNames(), pipeline, stage);
+  } catch {
+    return stage;
+  }
 }

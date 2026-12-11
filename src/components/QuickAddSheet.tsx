@@ -3,12 +3,13 @@
 import { useState } from "react";
 import { createRecord } from "@/app/actions/records";
 import { StageChips } from "@/components/StageChips";
-import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvider";
+import { usePipelineLabels, useSecondPipeline, useStageNames } from "@/components/PipelineProvider";
 import { CLOSED_REASONS, PIPELINES, stagesFor, type Pipeline } from "@/lib/constants";
 import { errorText } from "@/lib/error-text";
 
 export function QuickAddSheet({ pipeline, onClose }: { pipeline: Pipeline; onClose: () => void }) {
   const labels = usePipelineLabels();
+  const names = useStageNames();
   const second = useSecondPipeline();
   const choices = second ? PIPELINES : PIPELINES.filter((item) => item === "job");
   const [current, setCurrent] = useState<Pipeline>(pipeline);
@@ -95,6 +96,7 @@ export function QuickAddSheet({ pipeline, onClose }: { pipeline: Pipeline; onClo
           <StageChips
             stages={stages}
             value={stage}
+            label={(item) => names.stage(current, item)}
             onChange={(next) => {
               setStage(next);
               setReason("");
@@ -111,7 +113,7 @@ export function QuickAddSheet({ pipeline, onClose }: { pipeline: Pipeline; onClo
                 className={`cursor-pointer rounded-lg px-3 py-1.5 text-sm ${reason === item ? "bg-accent text-on-accent" : "border border-line"}`}
                 onClick={() => setReason(item)}
               >
-                {item}
+                {names.reason(current, item)}
               </button>
             ))}
           </div>

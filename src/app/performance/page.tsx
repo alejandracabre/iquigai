@@ -11,6 +11,9 @@ import { loadDue } from "@/lib/due";
 import { pendingSuggestionCount } from "@/lib/inbox";
 import { leadQualityReport, parseLeadReasons } from "@/lib/lead-score";
 import { loadPipelineSettings } from "@/lib/pipeline-settings";
+import { metricLabeler, renameBars, renameJourney, renameRows } from "@/lib/metric-names";
+import { stageLabel } from "@/lib/stage-names";
+import { loadStageNames } from "@/lib/stage-names-store";
 
 export const maxDuration = 60;
 import {
@@ -54,7 +57,7 @@ async function PerformancePage({
 }) {
   await connection();
   const params = await searchParams;
-  const settings = await loadPipelineSettings();
+  const [settings, stageNames] = await Promise.all([loadPipelineSettings(), loadStageNames()]);
   const track = params.track === "fractional" && settings.secondEnabled ? "fractional" : "job";
   const range: RangeKey = params.range === "90" || params.range === "30" ? params.range : "all";
   const now = new Date();
@@ -171,8 +174,10 @@ async function PerformancePage({
   if (track === "fractional") {
     const kpis = fractionalKpis(metrics, range, now);
     const weeks = fractionalWeeks(metrics, range, now);
-    const lost = lostReasons(metrics, range, now);
-    const bars = ganttBars(metrics, "fractional", range, now);
+    const rename = metricLabeler(stageNames, "fractional");
+    const stage = (key: string) => stageLabel(stageNames, "fractional", key);
+    const lost = renameRows(lostReasons(metrics, range, now), rename);
+    const bars = renameBars(ganttBars(metrics, "fractional", range, now), rename);
     const topLost = [...lost].sort((a, b) => b.count - a.count)[0];
     return (
       <PerformanceView
@@ -180,13 +185,13 @@ async function PerformancePage({
         range={range}
         cards={cards}
         kpis={[
-          { label: "Leads", value: String(kpis.leads) },
-          { label: "Contacted", value: String(kpis.contacted) },
+          { label: stage("Lead") === "Lead" ? "Leads" : stage("Lead"), value: String(kpis.leads) },
+          { label: stage("Contacted"), value: String(kpis.contacted) },
           { label: "Reply rate", value: percentLabel(kpis.replyRate) },
-          { label: "Closed", value: String(kpis.closed) },
+          { label: stage("Closed"), value: String(kpis.closed) },
         ]}
-        journey={fractionalJourney(metrics, range, now)}
-        funnel={fractionalFunnel(metrics, range, now)}
+        journey={renameJourney(fractionalJourney(metrics, range, now), rename)}
+        funnel={renameRows(fractionalFunnel(metrics, range, now), rename)}
         outcomes={null}
         weeks={weeks}
         sources={null}
@@ -210,11 +215,12 @@ async function PerformancePage({
   }
 
   const kpis = jobKpis(metrics, range, now);
-  const outcomes = jobOutcomes(metrics, range, now);
+  const rename = metricLabeler(stageNames, "job");
+  const outcomes = renameRows(jobOutcomes(metrics, range, now), rename);
   const weeks = jobWeeks(metrics, range, now);
   const sources = jobSources(metrics, range, now);
   const replyDays = jobReplyDays(metrics, range, now);
-  const bars = ganttBars(metrics, "job", range, now);
+  const bars = renameBars(ganttBars(metrics, "job", range, now), rename);
   const topOutcome = [...outcomes].sort((a, b) => b.count - a.count)[0];
   const bestSource = [...sources].sort((a, b) => b.interviewRate - a.interviewRate)[0];
   return (
@@ -233,7 +239,7 @@ async function PerformancePage({
         { label: "Interview rate", value: percentLabel(kpis.interviewRate) },
         { label: "Offers", value: String(kpis.offers) },
       ]}
-      journey={jobJourney(metrics, range, now)}
+      journey={renameJourney(jobJourney(metrics, range, now), rename)}
       funnel={jobFunnel(metrics, range, now)}
       outcomes={outcomes}
       weeks={weeks}

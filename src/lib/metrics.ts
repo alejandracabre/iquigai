@@ -32,7 +32,7 @@ export type MetricRecord = {
 
 export type FlowLink = { source: string; target: string; value: number; companies: string[] };
 export type FlowModel = { nodes: { id: string; title: string }[]; links: FlowLink[] };
-export type CountRow = { label: string; count: number; percent: number | null };
+export type CountRow = { label: string; count: number; percent: number | null; key?: string };
 export type WeekRow = { label: string; count: number; replies: number };
 export type SourceRow = { label: string; count: number; replyRate: number; interviewRate: number };
 export type GanttTone = "applied" | "interview" | "offer";

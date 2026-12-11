@@ -18,6 +18,8 @@ import { McpConnections } from "@/components/McpConnections";
 import { DemoCards } from "@/components/DemoCards";
 import { GeneralSettingsForm } from "@/components/GeneralSettingsForm";
 import { PipelineSettingsForm } from "@/components/PipelineSettingsForm";
+import { StageNamesForm } from "@/components/StageNamesForm";
+import { loadStageNames } from "@/lib/stage-names-store";
 import { SettingsNav, type SettingsSectionView } from "@/components/SettingsNav";
 import { ScoresExplained } from "@/components/ScoresExplained";
 import { AI_GUESSES, AI_KIND_LABELS, formatUsd, isAiKind } from "@/lib/ai-prices";
@@ -116,7 +118,7 @@ async function SettingsPage({
     db.masterCv.findUnique({ where: { id: 1 } }),
     googleCredentials(),
   ]);
-  const [merges, databaseBytes, pipelines, demoCount, general, release, showCompanyFit] = await Promise.all([
+  const [merges, databaseBytes, pipelines, demoCount, general, release, showCompanyFit, stageNames] = await Promise.all([
     db.mergeLog.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),
     databaseSizeBytes(),
     loadPipelineSettings(),
@@ -124,6 +126,7 @@ async function SettingsPage({
     loadGeneralSettings(),
     latestRelease(),
     loadShowCompanyFit(),
+    loadStageNames(),
   ]);
   const blobReady = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
   const [leadRules, examples, dismissed] = await Promise.all([loadLeadRules(), leadExampleRows(), dismissedRuleKeys()]);
@@ -293,6 +296,7 @@ async function SettingsPage({
       content: (
         <>
           <PipelineSettingsForm jobName={pipelines.job} fractionalName={pipelines.fractional} secondEnabled={pipelines.secondEnabled} />
+          <StageNamesForm names={stageNames} />
         </>
       ),
     },

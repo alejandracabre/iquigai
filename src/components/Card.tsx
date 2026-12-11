@@ -1,5 +1,6 @@
 "use client";
 
+import { useStageNames } from "@/components/PipelineProvider";
 import { useDraggable } from "@dnd-kit/core";
 import { BoardRunMatch } from "@/components/BoardRunMatch";
 import { CardLinks } from "@/components/CardLinks";
@@ -58,6 +59,7 @@ export function Card({
     id: card.id,
   });
   const quiet = isInactiveRecord(card.stage, card.step);
+  const names = useStageNames();
   const shown = displayCompany(card);
   const lines = boardLines(
     {
@@ -77,7 +79,7 @@ export function Card({
   );
   const touchIso = lines.ageFrom?.toISOString() ?? card.lastTouchDate ?? card.firstContactDate;
   const age = !quiet && touchIso ? daysSince(touchIso) : null;
-  const overdueTip = overdue ? `Follow-up overdue: ${card.stage}${overdueWhy ? `, ${overdueWhy}` : ""}` : null;
+  const overdueTip = overdue ? `Follow-up overdue: ${names.stage(card.pipeline, card.stage)}${overdueWhy ? `, ${overdueWhy}` : ""}` : null;
   const ageTip = age !== null && age >= 14 ? `${age} days since last event` : null;
   const style = {
     ...(transform ? { transform: `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` } : {}),
@@ -244,12 +246,14 @@ function RoleChip({ count, href }: { count: number; href: string | null }) {
 
 function StepPill({ card }: { card: BoardCard }) {
   const tone = pillClass(card.stage, card.step, card.closedReason);
+  const names = useStageNames();
   if (!tone) return null;
+  const reason = card.closedReason ? names.reason(card.pipeline, card.closedReason) : null;
   const label =
     card.stage === "Discarded"
-      ? [card.closedReason, card.furthestStep].filter(Boolean).join(" · ")
+      ? [reason, card.furthestStep].filter(Boolean).join(" · ")
       : card.stage === "Lost"
-        ? card.closedReason
+        ? reason
         : card.step;
   if (!label) return null;
   return <span className={`rounded-full px-2 py-0.5 text-xs ${tone}`}>{label}</span>;

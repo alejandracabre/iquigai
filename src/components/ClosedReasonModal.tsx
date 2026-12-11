@@ -1,5 +1,6 @@
 "use client";
 
+import { useStageNames } from "@/components/PipelineProvider";
 import { useState } from "react";
 import { CLOSED_REASONS, LOST_REASONS, type ClosedReason, type LostReason } from "@/lib/constants";
 import { FRACTIONAL_CLOSED_STEPS, FRACTIONAL_PROGRESS_STEPS, OFFER_STEPS, PROGRESS_STEPS } from "@/lib/steps";
@@ -44,6 +45,9 @@ export function ClosedReasonModal({
           : PROGRESS_STEPS;
   const reasonMode = kind === "discard" || kind === "fractional-lost";
   const reasons = kind === "fractional-lost" ? LOST_REASONS : CLOSED_REASONS;
+  const names = useStageNames();
+  const reasonPipeline = kind === "fractional-lost" ? "fractional" : "job";
+  const title = promptTitle(kind, names.stage);
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-4 sm:items-center">
@@ -54,7 +58,7 @@ export function ClosedReasonModal({
         className="w-full max-w-sm rounded-lg border border-line bg-raised p-4 shadow-paper"
       >
         <h2 id="stage-prompt-title" className="text-lg font-semibold">
-          {TITLES[kind]}
+          {title}
         </h2>
         <p className="mt-1 text-sm text-ink-muted">{name}</p>
         {reasonMode ? (
@@ -70,7 +74,7 @@ export function ClosedReasonModal({
                     else onConfirm({ kind: "discard", reason: reason as ClosedReason, note });
                   }}
                 >
-                  {reason}
+                  {names.reason(reasonPipeline, reason)}
                 </button>
               ))}
             </div>
@@ -157,4 +161,11 @@ function choiceFrom(kind: StagePrompt["kind"], step: string): StagePrompt {
   }
   const value = (PROGRESS_STEPS as readonly string[]).includes(step) ? step : "Screening";
   return { kind: "progress", step: value as (typeof PROGRESS_STEPS)[number] };
+}
+
+// Custom column names change the closing questions: "Why move it to Compost?".
+export function promptTitle(kind: StagePrompt["kind"], stageName: (pipeline: string, stage: string) => string): string {
+  if (kind === "discard" && stageName("job", "Discarded") !== "Discarded") return `Why move it to ${stageName("job", "Discarded")}?`;
+  if (kind === "fractional-lost" && stageName("fractional", "Lost") !== "Lost") return `Why move it to ${stageName("fractional", "Lost")}?`;
+  return TITLES[kind];
 }

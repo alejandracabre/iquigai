@@ -38,7 +38,7 @@ import { Duplicates } from "@/components/Duplicates";
 import { duplicateGroups, otherDuplicate } from "@/lib/duplicates";
 import { displayCompany } from "@/lib/card-links";
 import { defaultTemplate, type TemplateStep } from "@/lib/card-journey";
-import { usePipelineLabels, useShowCompanyFit } from "@/components/PipelineProvider";
+import { usePipelineLabels, useShowCompanyFit, useStageNames } from "@/components/PipelineProvider";
 import { moveDestinationLabel, suggestPipelineMove, type PipelineUndo } from "@/lib/pipeline-move";
 import { forwardStep } from "@/lib/steps";
 import { AppHeader, MainNav } from "@/components/AppHeader";
@@ -226,6 +226,7 @@ export function Board({
   const swipe = useRef<{ x: number; y: number } | null>(null);
   const view = useSyncExternalStore(subscribeView, () => viewSnapshot, () => "kanban" as const);
   const stages = useMemo(() => (pipeline === "all" ? [] : [...stagesFor(pipeline)]), [pipeline]);
+  const names = useStageNames();
   const focused = focusIds.length > 0;
   const shown = focused || pipeline === "all" ? "table" : view;
   const nextStamp = stamp(records);
@@ -401,7 +402,7 @@ export function Board({
   function applySavedCard(next: BoardCard) {
     const previous = cards.find((item) => item.id === next.id);
     // The open card says "Saved" next to its own Save button instead.
-    if (previous && previous.stage !== next.stage && next.id !== openId) showToast(`Moved to ${next.stage}`);
+    if (previous && previous.stage !== next.stage && next.id !== openId) showToast(`Moved to ${names.stage(next.pipeline, next.stage)}`);
     setCards(cards.map((item) => (item.id === next.id ? next : item)));
   }
 
@@ -436,7 +437,8 @@ export function Board({
     );
     try {
       await moveStage({ id, stage, closedReason, step, note });
-      showToast(`Moved to ${stage}`);
+      const moved = previous.find((item) => item.id === id);
+      showToast(`Moved to ${names.stage(moved?.pipeline ?? pipeline, stage)}`);
     } catch (error) {
       setCards(previous);
       showToast(errorText(error, "Couldn't move that card."));
@@ -660,7 +662,7 @@ export function Board({
               Previous
             </button>
             <p>
-              {visibleStages[0]} · {(grouped.get(visibleStages[0] ?? "") ?? []).length}
+              {names.stage(pipeline, visibleStages[0] ?? "")} · {(grouped.get(visibleStages[0] ?? "") ?? []).length}
             </p>
             <button
               type="button"
@@ -697,6 +699,7 @@ export function Board({
               <Column
                 key={stage}
                 stage={stage}
+                label={names.stage(pipeline, stage)}
                 count={columnCards.length}
                 fill={phone}
                 collapsed={!phone && (collapsed[pipeline] ?? []).includes(stage)}
@@ -849,7 +852,7 @@ export function Board({
         <RecordDrawer
           key={openCard.id}
           card={openCard}
-          duplicateOf={duplicateLabel(groups, cards, openCard.id)}
+          duplicateOf={duplicateLabel(groups, cards, openCard.id, names.stage)}
           onMergeDuplicate={() => setReviewId(openCard.id)}
           onClose={() => setOpenId(null)}
           onSaved={applySavedCard}
@@ -915,11 +918,16 @@ export function Board({
 
 const toastClass = "flex items-center gap-3 rounded-lg bg-accent px-4 py-2 text-sm text-on-accent shadow-paper";
 
-function duplicateLabel(groups: ReturnType<typeof duplicateGroups>, cards: BoardCard[], id: string): { title: string; stage: string } | null {
+function duplicateLabel(
+  groups: ReturnType<typeof duplicateGroups>,
+  cards: BoardCard[],
+  id: string,
+  stageName: (pipeline: string, stage: string) => string,
+): { title: string; stage: string } | null {
   const other = otherDuplicate(groups, id);
   if (!other) return null;
   const card = cards.find((item) => item.id === other.id);
-  return { title: card ? displayCompany(card).title : other.company || other.name, stage: other.stage };
+  return { title: card ? displayCompany(card).title : other.company || other.name, stage: stageName(other.pipeline, other.stage) };
 }
 
 function SignalLegend() {

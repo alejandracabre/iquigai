@@ -1,5 +1,6 @@
 "use client";
 
+import { useStageNames } from "@/components/PipelineProvider";
 import { useEffect, useState } from "react";
 import {
   calendarJourneyStep,
@@ -62,6 +63,7 @@ export function JourneyTimeline({
   const [stepName, setStepName] = useState("");
   const [closing, setClosing] = useState(false);
   const [outcome, setOutcome] = useState<CloseOutcome>("Rejected");
+  const names = useStageNames();
   const [closeAt, setCloseAt] = useState(0);
   const [allPhases, setAllPhases] = useState(false);
 
@@ -297,7 +299,7 @@ export function JourneyTimeline({
         })}
         {view.close ? (
           <li className="text-sm">
-            <span className="font-medium">{view.close.outcome}</span>
+            <span className="font-medium">{names.reason(seed.pipeline, view.close.outcome)}</span>
             <span className="text-ink-muted"> at {view.close.stepName}</span>
           </li>
         ) : null}
@@ -356,7 +358,7 @@ export function JourneyTimeline({
           <select className={inputClass} value={outcome} onChange={(event) => setOutcome(event.target.value as CloseOutcome)}>
             {CLOSE_OUTCOMES.map((item) => (
               <option key={item} value={item}>
-                {item}
+                {names.reason(seed.pipeline, item)}
               </option>
             ))}
           </select>

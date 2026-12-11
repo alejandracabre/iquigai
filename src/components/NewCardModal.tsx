@@ -1,5 +1,6 @@
 "use client";
 
+import { useStageNames } from "@/components/PipelineProvider";
 import { useState } from "react";
 import { createRecord } from "@/app/actions/records";
 import {
@@ -35,6 +36,7 @@ export function NewCardModal({ pipeline, onClose }: { pipeline: Pipeline; onClos
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const stage = STAGES[pipeline][0];
+  const names = useStageNames();
 
   async function onSubmit(formData: FormData) {
     setError(null);
@@ -80,7 +82,7 @@ export function NewCardModal({ pipeline, onClose }: { pipeline: Pipeline; onClos
         <h2 id="new-card-title" className="text-lg font-semibold">
           New card
         </h2>
-        <p className="mt-1 text-sm text-ink-muted">Starts in {stage}.</p>
+        <p className="mt-1 text-sm text-ink-muted">Starts in {names.stage(pipeline, stage)}.</p>
         <div className="mt-4 flex flex-col gap-3 text-sm">
           <Field label="Name" name="name" required />
           <Field label="Company" name="company" />

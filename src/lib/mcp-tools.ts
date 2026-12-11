@@ -1,3 +1,4 @@
+import { CLASSIC_STAGE_NAMES, reasonKeyFrom, stageKeyFrom, stageLabel, reasonLabel, stageNameLines, type StageNames } from "@/lib/stage-names";
 import { CLOSE_OUTCOMES } from "@/lib/card-journey";
 import { INTERVIEW_ROUND_TYPES, STAGES, TOUCH_CHANNELS, type Pipeline } from "@/lib/constants";
 import { PREVIEW_READ_ONLY, previewReadOnly } from "@/lib/database-host";
@@ -120,6 +121,10 @@ export type ToolResult = { isError: boolean; data: unknown };
 const READ_ONLY = "This connection is read only. Switch it to Read and write in Settings > AI connections.";
 
 export type McpDeps = {
+  // Custom column and closing reason names. Optional so test doubles can skip it.
+  stageNames?(): Promise<StageNames>;
+  // The pipeline of a card, to read a custom stage name sent to update_stage.
+  recordPipeline?(id: string): Promise<Pipeline | null>;
   searchRecords(query: string, pipeline: string | null): Promise<unknown>;
   getRecord(id: string): Promise<unknown>;
   listMissingFields(pipeline: "job" | "fractional", stage: string): Promise<unknown>;
@@ -527,11 +532,15 @@ export function instructionsText(
   ownerName = "the user",
   jobLabel = "Job search",
   secondEnabled = true,
+  names: StageNames = CLASSIC_STAGE_NAMES,
 ): string {
-  const job = STAGES.job.join(", ");
-  const fractional = STAGES.fractional.join(", ");
-  const stages = [`${jobLabel} stages: ${job}.`];
-  if (secondEnabled) stages.push(`${fractionalLabel} stages: ${fractional}.`);
+  const job = stageNameLines(names, "job");
+  const fractional = stageNameLines(names, "fractional");
+  const stages = [`${jobLabel} stages: ${job.stages}.`, `${jobLabel} closing reasons: ${job.reasons}.`];
+  if (secondEnabled) stages.push(`${fractionalLabel} stages: ${fractional.stages}.`, `${fractionalLabel} lost reasons: ${fractional.reasons}.`);
+  if (job.stages !== STAGES.job.join(", ") || job.reasons !== CLASSIC_REASON_LINE.job || (secondEnabled && (fractional.stages !== STAGES.fractional.join(", ") || fractional.reasons !== CLASSIC_REASON_LINE.fractional))) {
+    stages.push("Stages and reasons have custom names. Tools accept the custom name or the key. Use the custom name when you talk to me.");
+  }
   return [
     mcpIntro(name, ownerName),
     `tools_version ${TOOLS_VERSION}.`,
@@ -551,6 +560,40 @@ export function instructionsText(
     "save_draft stores a draft on the card (first touch, follow-up, cover letter, cv, proposal, linkedin message, or thank you) and does not send it. set_lead_score saves the score, verdict, and reasons, plus open_questions and my answers when you have them. To improve a lead score, ask me 1 to 3 short questions one at a time, show the new score next to the old one, and call set_lead_score only after I say save. get_record returns the lead score reasons, open questions, and answers.",
     "claude.ai keeps this tool list from the moment you connect. Disconnect the connector and connect it again when tools_version changes.",
   ].join(" ");
+}
+
+const CLASSIC_REASON_LINE = {
+  job: stageNameLines(CLASSIC_STAGE_NAMES, "job").reasons,
+  fractional: stageNameLines(CLASSIC_STAGE_NAMES, "fractional").reasons,
+};
+
+function pipelineValue(value: unknown): Pipeline | null {
+  return value === "job" || value === "fractional" ? value : null;
+}
+
+// Name shown for a stage when the reply does not say which pipeline: the
+// custom name if both pipelines agree on it, otherwise the key.
+function sharedStageLabel(names: StageNames, stage: string): string {
+  const labels = new Set(
+    (["job", "fractional"] as const).filter((pipeline) => (STAGES[pipeline] as readonly string[]).includes(stage)).map((pipeline) => stageLabel(names, pipeline, stage)),
+  );
+  return labels.size === 1 ? [...labels][0]! : stage;
+}
+
+// Replies show the custom names. Walks the reply and swaps stage and closing
+// reason values, using the nearest pipeline field.
+export function withStageNames(data: unknown, names: StageNames, pipeline: Pipeline | null = null): unknown {
+  if (Array.isArray(data)) return data.map((item) => withStageNames(item, names, pipeline));
+  if (!data || typeof data !== "object" || data instanceof Date) return data;
+  const source = data as Record<string, unknown>;
+  const here = pipelineValue(source.pipeline) ?? pipeline;
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(source)) {
+    if ((key === "stage" || key === "movedStage") && typeof value === "string") out[key] = here ? stageLabel(names, here, value) : sharedStageLabel(names, value);
+    else if ((key === "closedReason" || key === "closeReason") && typeof value === "string") out[key] = reasonLabel(names, here ?? "job", value);
+    else out[key] = withStageNames(value, names, here);
+  }
+  return out;
 }
 
 export async function callTool(
@@ -579,7 +622,8 @@ export async function callTool(
   }
   try {
     const data = await runTool(tool.name, record, deps);
-    return { isError: false, data: scrubMcpResult(data) };
+    const names = deps.stageNames ? await deps.stageNames().catch(() => null) : null;
+    return { isError: false, data: scrubMcpResult(names ? withStageNames(data, names) : data) };
   } catch (error) {
     const message = error instanceof Error ? error.message : "That did not work.";
     return { isError: true, data: scrubMcpResult({ error: message }) };
@@ -596,8 +640,9 @@ async function runTool(name: (typeof MCP_TOOL_NAMES)[number], args: Record<strin
   if (name === "list_missing_fields") {
     const pipeline = requiredText(args, "pipeline");
     if (pipeline !== "job" && pipeline !== "fractional") throw new Error("Choose job or fractional.");
-    const stage = requiredText(args, "stage");
-    if (!(STAGES[pipeline] as readonly string[]).includes(stage)) throw new Error("Choose a stage in that pipeline.");
+    const names = deps.stageNames ? await deps.stageNames() : CLASSIC_STAGE_NAMES;
+    const stage = stageKeyFrom(names, pipeline, requiredText(args, "stage"));
+    if (!stage) throw new Error("Choose a stage in that pipeline.");
     return deps.listMissingFields(pipeline, stage);
   }
   if (name === "list_due") return deps.listDue();
@@ -632,11 +677,13 @@ async function runTool(name: (typeof MCP_TOOL_NAMES)[number], args: Record<strin
   if (name === "create_record") {
     const pipeline = requiredText(args, "pipeline");
     if (pipeline !== "job" && pipeline !== "fractional") throw new Error("Choose job or fractional.");
+    const names = deps.stageNames ? await deps.stageNames() : CLASSIC_STAGE_NAMES;
+    const stage = optionalText(args, "stage");
     return deps.createRecord({
       pipeline,
       company: requiredText(args, "company"),
       role: optionalText(args, "role"),
-      stage: optionalText(args, "stage"),
+      stage: stage ? (stageKeyFrom(names, pipeline, stage) ?? stage) : null,
       link: optionalText(args, "link"),
       notes: optionalText(args, "notes"),
       website: optionalText(args, "website"),
@@ -652,11 +699,16 @@ async function runTool(name: (typeof MCP_TOOL_NAMES)[number], args: Record<strin
     });
   }
   if (name === "update_stage") {
+    const id = requiredText(args, "id");
+    const names = deps.stageNames ? await deps.stageNames() : CLASSIC_STAGE_NAMES;
+    const pipeline = deps.recordPipeline ? await deps.recordPipeline(id) : null;
+    const stage = requiredText(args, "stage");
+    const closedReason = optionalText(args, "closedReason");
     return deps.updateStage({
-      id: requiredText(args, "id"),
-      stage: requiredText(args, "stage"),
+      id,
+      stage: pipeline ? (stageKeyFrom(names, pipeline, stage) ?? stage) : stage,
       step: optionalText(args, "step"),
-      closedReason: optionalText(args, "closedReason"),
+      closedReason: closedReason && pipeline ? (reasonKeyFrom(names, pipeline, closedReason) ?? closedReason) : closedReason,
       note: optionalText(args, "note"),
     });
   }
@@ -665,7 +717,8 @@ async function runTool(name: (typeof MCP_TOOL_NAMES)[number], args: Record<strin
     const step = requiredText(args, "step");
     if (action !== "done" && action !== "current" && action !== "close") throw new Error("Choose done, current, or close.");
     if (action === "close" && step.trim().toLowerCase() !== "decide") throw new Error("Close the journey at Decide.");
-    const outcome = optionalText(args, "outcome");
+    const sentOutcome = optionalText(args, "outcome");
+    const outcome = sentOutcome ? await outcomeKey(sentOutcome, requiredText(args, "id"), deps) : null;
     if (action === "close" && (!outcome || !(CLOSE_OUTCOMES as readonly string[]).includes(outcome))) throw new Error("Choose an outcome.");
     return deps.updateJourney({
       id: requiredText(args, "id"),
@@ -933,4 +986,17 @@ function requiredStrings(args: Record<string, unknown>, key: string): string[] {
   const value = args[key];
   if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) throw new Error(`Add ${key}.`);
   return value.map((item) => item.trim()).filter(Boolean);
+}
+
+// A closing outcome sent with its custom name becomes the stored reason.
+async function outcomeKey(outcome: string, id: string, deps: McpDeps): Promise<string> {
+  if ((CLOSE_OUTCOMES as readonly string[]).includes(outcome)) return outcome;
+  const names = deps.stageNames ? await deps.stageNames() : CLASSIC_STAGE_NAMES;
+  const pipeline = deps.recordPipeline ? await deps.recordPipeline(id) : null;
+  const order: Pipeline[] = pipeline === "fractional" ? ["fractional", "job"] : ["job", "fractional"];
+  for (const item of order) {
+    const key = reasonKeyFrom(names, item, outcome);
+    if (key && (CLOSE_OUTCOMES as readonly string[]).includes(key)) return key;
+  }
+  return outcome;
 }

@@ -17,7 +17,7 @@ import { DrawerErrorBoundary } from "@/components/DrawerErrorBoundary";
 import { JobDescription } from "@/components/JobDescription";
 import { PmRoles, type PmRolePatch } from "@/components/PmRoles";
 import { absorbUrlFields, displayCompany, linkedinSearchHref, looksLikeUrl } from "@/lib/card-links";
-import { usePipelineLabels } from "@/components/PipelineProvider";
+import { usePipelineLabels, useStageNames } from "@/components/PipelineProvider";
 import { logJourneyActivity } from "@/app/actions/journey";
 import { ACTIVITY_TYPES, touchIcon, type ActivityType } from "@/lib/card-journey";
 import { crmBrand } from "@/lib/config";
@@ -111,6 +111,7 @@ function RecordDrawerBody({
   const [baseline, setBaseline] = useState(() => snapshot(...cardValues(card)));
 
   const labels = usePipelineLabels();
+  const names = useStageNames();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [contacts, setContacts] = useState<CardPerson[]>([]);
   const [journeyTick, setJourneyTick] = useState(0);
@@ -580,7 +581,7 @@ function RecordDrawerBody({
               >
                 <StageOptions pipeline={card.pipeline} stages={stagesFor(card.pipeline)} />
               </select>
-              {label ? <span>· {label}</span> : null}
+              {label ? <span>· {stage === "Discarded" || stage === "Lost" ? names.reason(card.pipeline, label) : label}</span> : null}
             </p>
             {duplicateOf ? (
               <p className="mt-1 text-[13px] text-ink-muted">
@@ -911,7 +912,7 @@ function RecordDrawerBody({
                           </a>
                           <span className="text-ink-muted">
                             {" "}
-                            · {labels[other.pipeline === "fractional" ? "fractional" : "job"]} · {other.step || other.stage}
+                            · {labels[other.pipeline === "fractional" ? "fractional" : "job"]} · {other.step || names.stage(other.pipeline, other.stage)}
                           </span>
                         </li>
                       ))}

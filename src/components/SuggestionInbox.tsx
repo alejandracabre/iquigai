@@ -6,7 +6,7 @@ import { undoLeadVerdict, verdictOnSuggestion } from "@/app/actions/lead-quality
 import { acceptInterviewSuggestion, acceptSuggestion, dismissSuggestion } from "@/app/actions/suggestions";
 import { LeadScoreMark } from "@/components/LeadScoreMark";
 import { LeadVerdict } from "@/components/LeadVerdict";
-import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvider";
+import { usePipelineLabels, useSecondPipeline, useStageNames } from "@/components/PipelineProvider";
 import { CLOSED_REASONS, INTERVIEW_ROUND_TYPES, LOST_REASONS } from "@/lib/constants";
 import { errorText } from "@/lib/error-text";
 
@@ -96,6 +96,7 @@ function SuggestionRow({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const reasons = item.pipeline === "fractional" ? LOST_REASONS : CLOSED_REASONS;
+  const names = useStageNames();
 
   async function accept() {
     setPending(true);
@@ -162,7 +163,7 @@ function SuggestionRow({
           <select value={reason} aria-label="Reason" className={field} onChange={(event) => setReason(event.target.value)}>
             {reasons.map((option) => (
               <option key={option} value={option}>
-                {option}
+                {names.reason(item.pipeline, option)}
               </option>
             ))}
           </select>

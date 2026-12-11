@@ -1,5 +1,6 @@
 "use client";
 
+import { useStageNames } from "@/components/PipelineProvider";
 import { useState } from "react";
 import { saveProcess } from "@/app/actions/journey";
 import { addTouch, moveStage, updateRecord } from "@/app/actions/records";
@@ -38,6 +39,7 @@ export function QuickUpdateSheet({
   onMoved: (next: BoardCard, undo: PipelineUndo) => void;
 }) {
   const stages = stagesFor(card.pipeline);
+  const names = useStageNames();
   const [stage, setStage] = useState(card.stage);
   const [label, setLabel] = useState(initialLabel(card));
   const [channel, setChannel] = useState<TouchChannel | null>(null);
@@ -200,10 +202,10 @@ export function QuickUpdateSheet({
         >
           They replied
         </button>
-        <p className="mt-1 text-xs text-ink-muted">Moves the card to In progress and logs the reply.</p>
+        <p className="mt-1 text-xs text-ink-muted">Moves the card to {names.stage(card.pipeline, "In progress")} and logs the reply.</p>
         <div className="mt-4 flex flex-col gap-1 text-sm">
           Stage
-          <StageChips stages={stages} value={stage} onChange={chooseStage} />
+          <StageChips stages={stages} value={stage} onChange={chooseStage} label={(item) => names.stage(card.pipeline, item)} />
         </div>
         {labels.length ? (
           <label className="mt-3 flex flex-col gap-1 text-sm">
@@ -211,7 +213,7 @@ export function QuickUpdateSheet({
             <select className="rounded-lg border border-line bg-card px-3 py-2" value={label} onChange={(event) => setLabel(event.target.value)}>
               {labels.map((item) => (
                 <option key={item} value={item}>
-                  {item}
+                  {stage === "Discarded" || stage === "Lost" ? names.reason(card.pipeline, item) : item}
                 </option>
               ))}
             </select>

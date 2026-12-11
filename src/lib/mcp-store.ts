@@ -1,3 +1,5 @@
+import { stageLabel } from "@/lib/stage-names";
+import { loadStageNames } from "@/lib/stage-names-store";
 import { createRecord, addInterviewRound as saveInterviewRound, addTouch, moveStage, setNextSteps } from "@/app/actions/records";
 import { saveLeadVerdict } from "@/app/actions/lead-quality";
 import { acceptSuggestion as acceptInboxSuggestion } from "@/app/actions/suggestions";
@@ -66,6 +68,8 @@ const CARD_SELECT = {
 
 export async function mcpDependencies(): Promise<McpDeps> {
   return {
+    stageNames: loadStageNames,
+    recordPipeline,
     searchRecords,
     getRecord,
     listMissingFields,
@@ -78,8 +82,8 @@ export async function mcpDependencies(): Promise<McpDeps> {
     getPerson: getPersonTool,
     linkPersonToCard: linkPersonToCardTool,
     instructions: async () => {
-      const [general, settings] = await Promise.all([loadGeneralSettings(), loadPipelineSettings()]);
-      return instructionsText(general.name, settings.fractional, general.ownerName, settings.job, settings.secondEnabled);
+      const [general, settings, names] = await Promise.all([loadGeneralSettings(), loadPipelineSettings(), loadStageNames()]);
+      return instructionsText(general.name, settings.fractional, general.ownerName, settings.job, settings.secondEnabled, names);
     },
     pipelineSettings: loadPipelineSettings,
     createRecord: createCard,
@@ -384,10 +388,12 @@ async function getMetrics() {
     outreach: record.personLinks.map((link) => link.outreachAt?.toISOString()).filter((date): date is string => Boolean(date)),
     disqualifiedAt: record.disqualifiedAt?.toISOString() ?? null,
   }));
+  const names = await loadStageNames();
   const byStage: Record<string, Record<string, number>> = { job: {}, fractional: {} };
   for (const record of records) {
     const bucket = byStage[record.pipeline] ?? (byStage[record.pipeline] = {});
-    bucket[record.stage] = (bucket[record.stage] ?? 0) + 1;
+    const label = stageLabel(names, record.pipeline, record.stage);
+    bucket[label] = (bucket[label] ?? 0) + 1;
   }
   return { job: jobKpis(metrics, "all", now), fractional: fractionalKpis(metrics, "all", now), byStage };
 }
@@ -455,7 +461,7 @@ async function createCard(input: {
     });
   }
   if (input.role && input.link) await saveRole({ id: record.id, title: input.role, url: input.link });
-  return { id: record.id, company: record.company, stage: record.stage };
+  return { id: record.id, company: record.company, pipeline: record.pipeline, stage: record.stage };
   });
 }
 
@@ -545,8 +551,15 @@ async function saveMatchScore(input: { id: string; score: number; reasons: strin
   return { id: input.id, score: input.score, reasons: input.reasons };
 }
 
+async function recordPipeline(id: string): Promise<"job" | "fractional" | null> {
+  const row = await db.record.findUnique({ where: { id }, select: { pipeline: true } });
+  if (!row) return null;
+  return row.pipeline === "fractional" ? "fractional" : "job";
+}
+
 async function changeStage(input: { id: string; stage: string; step: string | null; closedReason: string | null; note: string | null }) {
-  return trackMcpWrite("update_stage", `Moved the card to ${input.stage}`, input.id, () => saveStage(input));
+  const [names, pipeline] = await Promise.all([loadStageNames(), recordPipeline(input.id)]);
+  return trackMcpWrite("update_stage", `Moved the card to ${stageLabel(names, pipeline ?? "job", input.stage)}`, input.id, () => saveStage(input));
 }
 
 async function saveStage(input: { id: string; stage: string; step: string | null; closedReason: string | null; note: string | null }) {
@@ -558,7 +571,7 @@ async function saveStage(input: { id: string; stage: string; step: string | null
     closedReason: input.closedReason,
     note: input.note,
   });
-  return { id: record.id, stage: record.stage, step: record.step };
+  return { id: record.id, pipeline: record.pipeline, stage: record.stage, step: record.step };
 }
 
 async function updateJourney(input: { id: string; step: string; action: "done" | "current" | "close"; date: string | null; outcome: string | null }) {

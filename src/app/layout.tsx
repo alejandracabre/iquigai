@@ -12,6 +12,8 @@ import { loadGeneralSettings, loadShowCompanyFit } from "@/lib/general-settings"
 import { loadHeaderStatus } from "@/lib/header-status-load";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 import { loadPipelineSettings } from "@/lib/pipeline-settings";
+import { CLASSIC_STAGE_NAMES } from "@/lib/stage-names";
+import { loadStageNames } from "@/lib/stage-names-store";
 import "./globals.css";
 
 const inter = Inter({
@@ -57,7 +59,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
 async function PipelineFrame({ children }: { children: ReactNode }) {
   await connection();
-  const [settings, general, signedIn, showCompanyFit] = await Promise.all([loadPipelineSettings(), loadGeneralSettings(), isSignedIn(), loadShowCompanyFit()]);
+  const [settings, general, signedIn, showCompanyFit, stageNames] = await Promise.all([
+    loadPipelineSettings(),
+    loadGeneralSettings(),
+    isSignedIn(),
+    loadShowCompanyFit(),
+    loadStageNames(),
+  ]);
   const brand = publicCrmConfig();
   // The login page never learns whether AI or Google is connected.
   const status = signedIn ? await loadHeaderStatus() : brand.status;
@@ -71,6 +79,8 @@ async function PipelineFrame({ children }: { children: ReactNode }) {
     secondPipeline: settings.secondEnabled,
     status,
     showCompanyFit,
+    // The login page shows no board, so it gets the Classic names.
+    stageNames: signedIn ? stageNames : CLASSIC_STAGE_NAMES,
   };
   return (
     <>

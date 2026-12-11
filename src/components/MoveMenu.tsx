@@ -1,6 +1,6 @@
 "use client";
 
-import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvider";
+import { usePipelineLabels, useSecondPipeline, useStageNames } from "@/components/PipelineProvider";
 import type { Pipeline } from "@/lib/constants";
 import { moveButtonLabel, stageMenu } from "@/lib/pipeline-move";
 
@@ -8,10 +8,11 @@ import { moveButtonLabel, stageMenu } from "@/lib/pipeline-move";
 // when the second pipeline is on and the caller can open the move box.
 export function StageOptions({ pipeline, stages, canMove = true }: { pipeline: Pipeline; stages: readonly string[]; canMove?: boolean }) {
   const labels = usePipelineLabels();
+  const names = useStageNames();
   const second = useSecondPipeline();
   return (
     <>
-      {stageMenu(pipeline, stages, second && canMove, labels).map((item) => (
+      {stageMenu(pipeline, stages, second && canMove, labels, (stage) => names.stage(pipeline, stage)).map((item) => (
         <option key={item.value} value={item.value}>
           {item.label}
         </option>

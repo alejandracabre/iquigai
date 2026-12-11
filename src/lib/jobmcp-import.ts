@@ -1,3 +1,5 @@
+import { CLASSIC_STAGE_NAMES, reasonLabel, stageLabel, type StageNames } from "@/lib/stage-names";
+
 export type JobmcpRecommendation = "import" | "maybe" | "skip";
 
 export type JobmcpRow = {
@@ -47,6 +49,7 @@ export type ExistingLead = {
   company: string | null;
   name: string;
   website: string | null;
+  pipeline?: string;
   stage: string;
   closedReason: string | null;
   aliases: string[];
@@ -72,7 +75,7 @@ export type LeadPreview = {
   groupKey: string;
 };
 
-export function previewLeads(rows: JobmcpRow[], existing: ExistingLead[]): LeadPreview[] {
+export function previewLeads(rows: JobmcpRow[], existing: ExistingLead[], names: StageNames = CLASSIC_STAGE_NAMES): LeadPreview[] {
   const knownUrls = new Set(existing.flatMap((record) => record.urls));
   return rows.map((row) => {
     const recommendation = recommendationOf(row.recommendation);
@@ -96,7 +99,7 @@ export function previewLeads(rows: JobmcpRow[], existing: ExistingLead[]): LeadP
       picked: recommendation === "import" && status !== "skip" && status !== "duplicate",
       status,
       recordId: card?.id ?? null,
-      stageLabel: card ? stageLabel(card) : null,
+      stageLabel: card ? cardStageLabel(card, names) : null,
       groupKey: hostOf(row.website) || companyKey(row.company),
     };
   });
@@ -136,9 +139,11 @@ function keysOf(record: ExistingLead): string[] {
   return [record.company ?? "", record.name, ...record.aliases].map(companyKey).filter(Boolean);
 }
 
-function stageLabel(record: ExistingLead): string {
+function cardStageLabel(record: ExistingLead, names: StageNames): string {
   const name = record.company || record.name;
-  return record.closedReason ? `${name} · ${record.stage}, ${record.closedReason}` : `${name} · ${record.stage}`;
+  const pipeline = record.pipeline ?? "job";
+  const stage = stageLabel(names, pipeline, record.stage);
+  return record.closedReason ? `${name} · ${stage}, ${reasonLabel(names, pipeline, record.closedReason)}` : `${name} · ${stage}`;
 }
 
 function displayCompanyName(value: string): string {

@@ -1,5 +1,6 @@
 "use client";
 
+import { useStageNames, type StageNamer } from "@/components/PipelineProvider";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { formatDisplayDate } from "@/lib/dates";
 import type { GanttBar, GanttCap, GanttTone } from "@/lib/metrics";
@@ -17,16 +18,23 @@ const CAP: Record<GanttCap, string> = {
   withdrew: "#C9A27A",
 };
 
-const LEGEND = [
-  { label: "Applied / Contacted", color: "#2C5882", opacity: 0.35 },
-  { label: "Interview / In progress", color: "#2C5882", opacity: 0.7 },
-  { label: "Offer / Closed", color: "#2C5882", opacity: 1 },
-  { label: "Rejected / Lost", color: "#B0552F", opacity: 1 },
-  { label: "Ghosted / No response", color: "#8A7A68", opacity: 1 },
-  { label: "Withdrew", color: "#C9A27A", opacity: 1 },
-];
+// Legend words follow custom column and reason names. Applied, Interview and
+// Offer are journey steps, so they keep their names.
+function legendRows(names: StageNamer) {
+  const stage = (key: string) => names.stage("fractional", key);
+  const reason = (key: string) => names.reason("job", key);
+  return [
+    { label: `Applied / ${stage("Contacted")}`, color: "#2C5882", opacity: 0.35 },
+    { label: `Interview / ${stage("In progress")}`, color: "#2C5882", opacity: 0.7 },
+    { label: `Offer / ${stage("Closed")}`, color: "#2C5882", opacity: 1 },
+    { label: `${reason("Rejected")} / ${stage("Lost")}`, color: "#B0552F", opacity: 1 },
+    { label: `${reason("Ghosted")} / ${reason("No response")}`, color: "#8A7A68", opacity: 1 },
+    { label: reason("Withdrew"), color: "#C9A27A", opacity: 1 },
+  ];
+}
 
 export function Gantt({ bars, today, onOpen }: { bars: GanttBar[]; today: string; onOpen: (id: string) => void }) {
+  const names = useStageNames();
   const frame = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(720);
   const [filter, setFilter] = useState<"all" | "open" | "closed">("all");
@@ -88,7 +96,7 @@ export function Gantt({ bars, today, onOpen }: { bars: GanttBar[]; today: string
         ))}
       </div>
       <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted" aria-label="Timeline legend">
-        {LEGEND.map((item) => (
+        {legendRows(names).map((item) => (
           <li key={item.label} className="flex items-center gap-1.5">
             <span className="inline-block h-2 w-3 rounded-sm" style={{ background: item.color, opacity: item.opacity }} />
             {item.label}
