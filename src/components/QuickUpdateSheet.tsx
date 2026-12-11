@@ -176,12 +176,12 @@ export function QuickUpdateSheet({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-3">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="quick-update-title"
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border border-line bg-card p-4 shadow-paper"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border border-line bg-raised p-4 shadow-paper"
       >
         <div className="flex items-center justify-between gap-3">
           <h2 id="quick-update-title" className="text-lg font-semibold">

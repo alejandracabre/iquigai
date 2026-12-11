@@ -46,12 +46,12 @@ export function ClosedReasonModal({
   const reasons = kind === "fractional-lost" ? LOST_REASONS : CLOSED_REASONS;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-4 sm:items-center">
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="stage-prompt-title"
-        className="w-full max-w-sm rounded-lg border border-line bg-card p-4 shadow-paper"
+        className="w-full max-w-sm rounded-lg border border-line bg-raised p-4 shadow-paper"
       >
         <h2 id="stage-prompt-title" className="text-lg font-semibold">
           {TITLES[kind]}

@@ -18,6 +18,37 @@ export function moveButtonLabel(pipeline: Pipeline, labels = pipelineLabels()): 
   return pipeline === "job" ? `Move to ${labels.fractional}` : `Move to ${labels.job}`;
 }
 
+// Value of the last option in a stage dropdown. Picking it opens the move box.
+export const MOVE_OPTION = "__move";
+
+// Label of that option, for example "Move to Freelance & consulting...".
+export function moveMenuLabel(pipeline: Pipeline, labels = pipelineLabels()): string {
+  return `${moveButtonLabel(pipeline, labels)}...`;
+}
+
+export type StageMenuItem = { value: string; label: string };
+
+// Options of a stage dropdown: the columns, then the move option when the
+// second pipeline is on.
+export function stageMenu(
+  pipeline: Pipeline,
+  stages: readonly string[],
+  second: boolean,
+  labels = pipelineLabels(),
+): StageMenuItem[] {
+  const items = stages.map((stage) => ({ value: stage, label: stage }));
+  if (second) items.push({ value: MOVE_OPTION, label: moveMenuLabel(pipeline, labels) });
+  return items;
+}
+
+// "Save and move": save the card, then open the move box only if the save
+// worked. Returns whether it saved.
+export async function saveThenMove(save: () => Promise<boolean>, openMove: () => void): Promise<boolean> {
+  const saved = await save();
+  if (saved) openMove();
+  return saved;
+}
+
 export function moveDestinationLabel(pipeline: Pipeline, labels = pipelineLabels()): string {
   return labels[pipeline];
 }

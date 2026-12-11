@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { saveScoringFilter } from "@/app/actions/match";
 import { errorText } from "@/lib/error-text";
+import { useUnsavedChanges } from "@/components/SettingsNav";
 
 export function ScoringFilterForm({ titles, places }: { titles: string; places: string }) {
   const [titleText, setTitleText] = useState(titles);
@@ -10,6 +11,8 @@ export function ScoringFilterForm({ titles, places }: { titles: string; places: 
   const [pending, setPending] = useState(false);
   const [saved, setSaved] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [baseline, setBaseline] = useState({ titles, places });
+  useUnsavedChanges(titleText !== baseline.titles || placeText !== baseline.places);
 
   async function save() {
     setPending(true);
@@ -17,6 +20,7 @@ export function ScoringFilterForm({ titles, places }: { titles: string; places: 
     setSaved(false);
     try {
       await saveScoringFilter(titleText, placeText);
+      setBaseline({ titles: titleText, places: placeText });
       setSaved(true);
     } catch (caught) {
       setError(errorText(caught, "Couldn't save the filter."));

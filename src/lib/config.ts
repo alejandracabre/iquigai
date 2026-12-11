@@ -54,6 +54,7 @@ export type PublicCrmConfig = Pick<CrmConfig, "name" | "ownerSiteUrl" | "fractio
   secondPipeline: boolean;
   status: HeaderStatus;
   readOnly: boolean;
+  showCompanyFit: boolean;
 };
 
 export function publicCrmConfig(env: Env = process.env): PublicCrmConfig {
@@ -68,6 +69,7 @@ export function publicCrmConfig(env: Env = process.env): PublicCrmConfig {
     secondPipeline: true,
     status: { ai: "not_connected", google: "optional" },
     readOnly: previewReadOnly(databaseHost(env.DATABASE_URL), env.CRM_PRODUCTION_HOST, env.VERCEL_ENV),
+    showCompanyFit: false,
   };
 }
 

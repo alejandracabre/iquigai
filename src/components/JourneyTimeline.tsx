@@ -235,9 +235,9 @@ export function JourneyTimeline({
         </div>
       ) : null}
       {upcoming.length ? (
-        <div className="rounded-lg border border-[#C4841D] bg-[#C4841D]/10 px-3 py-2 text-sm">
+        <div className="rounded-lg border border-warning bg-warning/10 px-3 py-2 text-sm">
           {upcoming.map((item) => (
-            <p key={`${item.text}-${item.at.toISOString()}`} className="text-[#C4841D]">
+            <p key={`${item.text}-${item.at.toISOString()}`} className="text-warning">
               {item.text} · {formatDisplayDate(item.at)}
             </p>
           ))}

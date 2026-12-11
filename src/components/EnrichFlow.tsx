@@ -199,8 +199,8 @@ export function EnrichFlow({
       {buttonError ? <span className="text-xs text-accent-warm">{buttonError}</span> : null}
       {phase === "confirm" && quote ? <AiCostDialog quote={quote} onAccept={() => void run()} onCancel={close} /> : null}
       {phase === "running" || phase === "review" ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div role="dialog" aria-modal="true" aria-labelledby="enrich-review-title" className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-lg border border-line bg-card p-4 shadow-paper">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
+          <div role="dialog" aria-modal="true" aria-labelledby="enrich-review-title" className="max-h-[85dvh] w-full max-w-2xl overflow-y-auto rounded-lg border border-line bg-raised p-4 shadow-paper">
             <div className="flex items-start justify-between gap-3">
               <h2 id="enrich-review-title" className="text-base font-semibold">
                 {phase === "running" ? "Enriching" : "Review suggestions"}

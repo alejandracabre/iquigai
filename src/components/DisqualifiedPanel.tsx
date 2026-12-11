@@ -75,7 +75,7 @@ export function DisqualifiedPanel({
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-ink/40" onMouseDown={onClose}>
+    <div className="fixed inset-0 z-50 bg-scrim" onMouseDown={onClose}>
       <div
         role="dialog"
         aria-modal="true"

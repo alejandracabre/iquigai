@@ -8,7 +8,8 @@ import { LeadVerdict } from "@/components/LeadVerdict";
 import { EnrichFlow } from "@/components/EnrichFlow";
 import { ImportLeads } from "@/components/ImportLeads";
 import { MatchFlow } from "@/components/MatchRate";
-import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvider";
+import { usePipelineLabels, useSecondPipeline, useShowCompanyFit } from "@/components/PipelineProvider";
+import { SCORE_HELP } from "@/lib/scores";
 import { RESEARCH_SOURCES, STAGES, isInactiveRecord, stagesFor, type Pipeline } from "@/lib/constants";
 import { formatDisplayDate, isOnOrBeforeToday, torontoNoon } from "@/lib/dates";
 import { isDue, type BoardCard, type BoardPipeline } from "@/lib/board";
@@ -129,6 +130,7 @@ export function TableView({
   highlightIds?: string[];
 }) {
   const labels = usePipelineLabels();
+  const showFit = useShowCompanyFit();
   const second = useSecondPipeline();
   const [query, setQuery] = useState("");
   const [stage, setStage] = useState("");
@@ -171,13 +173,14 @@ export function TableView({
       const haystack = [card.company, card.name, card.description, card.notes, ...(card.aliases ?? [])].filter(Boolean).join(" ").toLowerCase();
       return haystack.includes(needle);
     });
-    const key = sort?.key;
+    // A Fit sort is ignored while Company fit is hidden.
+    const key = sort?.key === "fit" && !showFit ? undefined : sort?.key;
     const dir = sort?.dir === "asc" ? 1 : -1;
     return [...filtered].sort((a, b) => {
       if (!key) return defaultSort(a, b);
       return compareValues(valueFor(a, key, labels), valueFor(b, key, labels), dir);
     });
-  }, [records, pipeline, query, stage, source, matchBand, dueOnly, hideInactive, showDisqualified, sort, labels]);
+  }, [records, pipeline, query, stage, source, matchBand, dueOnly, hideInactive, showDisqualified, sort, labels, showFit]);
 
   const pickedCards = visible.filter((card) => picked.includes(card.id));
   const allVisiblePicked = visible.length > 0 && visible.every((card) => picked.includes(card.id));
@@ -371,8 +374,8 @@ export function TableView({
               <Header label="Company" sortKey="company" sort={sort} onSort={onSort} sticky />
               {pipeline === "all" ? <Header label="Pipeline" sortKey="pipeline" sort={sort} onSort={onSort} /> : null}
               <Header label="Stage" sortKey="stage" sort={sort} onSort={onSort} />
-              <Header label="Match" sortKey="match" sort={sort} onSort={onSort} />
-              <Header label="Fit" sortKey="fit" sort={sort} onSort={onSort} />
+              <Header label="Match" sortKey="match" sort={sort} onSort={onSort} hint={SCORE_HELP.match} />
+              {showFit ? <Header label="Fit" sortKey="fit" sort={sort} onSort={onSort} hint={SCORE_HELP.fit} /> : null}
               <Header label="What they do" sortKey="description" sort={sort} onSort={onSort} />
               <Header label="Funding" sortKey="funding" sort={sort} onSort={onSort} />
               <Header label="Funding date" sortKey="fundingDate" sort={sort} onSort={onSort} />
@@ -483,7 +486,7 @@ export function TableView({
                     ) : null}
                   </td>
                 <td className="border-b border-line px-3 py-2 ">{card.matchRate ?? ""}</td>
-                <td className="border-b border-line px-3 py-2 text-ink-muted">{card.companyFit ?? ""}</td>
+                {showFit ? <td className="border-b border-line px-3 py-2 text-ink-muted">{card.companyFit ?? ""}</td> : null}
                 <td className="max-w-72 border-b border-line px-3 py-2 ">{card.description}</td>
                 <td className="border-b border-line px-3 py-2 whitespace-nowrap ">{funding(card)}</td>
                 <td className="border-b border-line px-3 py-2 whitespace-nowrap ">{card.fundingDate ? formatDisplayDate(new Date(card.fundingDate)) : ""}</td>
@@ -552,8 +555,10 @@ function Header({
   sort,
   onSort,
   sticky = false,
+  hint,
 }: {
   label: string;
+  hint?: string;
   sortKey: SortKey;
   sort: { key: SortKey; dir: "asc" | "desc" } | null;
   onSort: (key: SortKey) => void;
@@ -566,7 +571,7 @@ function Header({
       aria-sort={active ? (sort.dir === "asc" ? "ascending" : "descending") : "none"}
       className={`border-b border-line px-3 py-2 font-medium whitespace-nowrap ${sticky ? "sticky left-0 z-20 bg-card" : ""}`}
     >
-      <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-left hover:text-accent" title={`Sort by ${label}`} onClick={() => onSort(sortKey)}>
+      <button type="button" className="inline-flex cursor-pointer items-center gap-1 text-left hover:text-accent" title={hint ? `${hint} Click to sort.` : `Sort by ${label}`} onClick={() => onSort(sortKey)}>
         {label}
         <span aria-hidden="true" className={active ? "text-accent" : "text-ink-muted"}>
           {mark}

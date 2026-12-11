@@ -86,7 +86,7 @@ export function AppHeader({ extra, current = null, inboxCount = 0 }: { extra?: R
         <StatusLinks />
       </div>
       {open ? (
-        <div ref={panelRef} id={menuId} className="rounded-lg border border-line bg-card p-1 shadow-paper md:hidden">
+        <div ref={panelRef} id={menuId} className="rounded-lg border border-line bg-raised p-1 shadow-paper md:hidden">
           <nav aria-label="Pages">
             <NavLinks current={current} inboxCount={inboxCount} vertical onSelect={() => close(false)} />
           </nav>
@@ -102,7 +102,7 @@ function StatusLinks() {
   const google = status?.google ?? "optional";
   return (
     <>
-      <StatusPill href="/settings#mcp" tone={ai === "connected" ? "ok" : "bad"} label={AI_PILL_LABEL[ai]} />
+      <StatusPill href="/settings#ai-connections" tone={ai === "connected" ? "ok" : "bad"} label={AI_PILL_LABEL[ai]} />
       <StatusPill
         href="/settings#connections"
         tone={google === "connected" ? "ok" : google === "disconnected" ? "bad" : "off"}
@@ -120,14 +120,14 @@ function StatusLinks() {
 }
 
 const DOT: Record<"ok" | "bad" | "off", string> = {
-  ok: "bg-[#2f7d4a] dark:bg-[#6cc08b]",
-  bad: "bg-[#b33a3a] dark:bg-[#ef8a8a]",
-  off: "bg-[#8a8178] dark:bg-[#a89e92]",
+  ok: "bg-success",
+  bad: "bg-danger",
+  off: "bg-status-off",
 };
 
 const PILL: Record<"ok" | "bad" | "off", string> = {
-  ok: "border-[#2f7d4a]/40 dark:border-[#6cc08b]/50",
-  bad: "border-[#b33a3a]/50 dark:border-[#ef8a8a]/60",
+  ok: "border-success/40 dark:border-success/50",
+  bad: "border-danger/50 dark:border-danger/60",
   off: "border-line",
 };
 

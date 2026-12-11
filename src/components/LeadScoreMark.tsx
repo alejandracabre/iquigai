@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { scoreTip } from "@/lib/scores";
 
 export function LeadScoreMark({
   score,
@@ -37,6 +38,7 @@ export function LeadScoreMark({
         type="button"
         className={`cursor-pointer rounded-full bg-card px-1.5 text-xs font-semibold leading-4 ${tone}`}
         aria-label={low || score == null ? "Low confidence" : `Lead score ${score}`}
+        title={scoreTip("lead", low || score == null ? "Lead score, low confidence" : `Lead ${score}`)}
         aria-expanded={open}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => {
@@ -48,7 +50,7 @@ export function LeadScoreMark({
       </button>
       {open ? (
         <span
-          className="absolute left-0 top-full z-30 mt-1 w-56 rounded-lg border border-line bg-card p-2 text-left text-xs font-normal text-ink shadow-paper"
+          className="absolute left-0 top-full z-30 mt-1 w-56 rounded-lg border border-line bg-raised p-2 text-left text-xs font-normal text-ink shadow-paper"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
         >

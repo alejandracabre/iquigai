@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { savePipelineSettings } from "@/app/actions/pipelines";
 import { errorText } from "@/lib/error-text";
+import { useUnsavedChanges } from "@/components/SettingsNav";
 
 export function PipelineSettingsForm({
   jobName,
@@ -18,12 +19,15 @@ export function PipelineSettingsForm({
   const [second, setSecond] = useState(secondEnabled);
   const [status, setStatus] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState({ job: jobName, fractional: fractionalName, second: secondEnabled });
+  useUnsavedChanges(job !== saved.job || fractional !== saved.fractional || second !== saved.second);
 
   async function save() {
     setPending(true);
     setStatus(null);
     try {
       await savePipelineSettings({ jobName: job, fractionalName: fractional, secondEnabled: second });
+      setSaved({ job, fractional, second });
       setStatus("Saved.");
     } catch (caught) {
       setStatus(errorText(caught, "Couldn't save the pipeline names."));

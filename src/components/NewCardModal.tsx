@@ -69,12 +69,12 @@ export function NewCardModal({ pipeline, onClose }: { pipeline: Pipeline; onClos
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-4 sm:items-center">
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="new-card-title"
-        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border border-line bg-card p-4 shadow-paper"
+        className="max-h-[90dvh] w-full max-w-md overflow-y-auto rounded-lg border border-line bg-raised p-4 shadow-paper"
         action={onSubmit}
       >
         <h2 id="new-card-title" className="text-lg font-semibold">

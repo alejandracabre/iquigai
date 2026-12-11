@@ -276,8 +276,8 @@ export function PmRoles({
       {quote ? <AiCostDialog quote={quote} pending={pending} onAccept={() => void readPage()} onCancel={() => setQuote(null)} /> : null}
       {scoreQuote ? <AiCostDialog quote={scoreQuote} pending={pending} onAccept={() => void runScores(scoreIds)} onCancel={() => setScoreQuote(null)} /> : null}
       {wait ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-lg border border-line bg-card p-4 shadow-paper">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
+          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-lg border border-line bg-raised p-4 shadow-paper">
             <ElfWait task="roles" status={wait} progress="1 of 1 · batch 1 of 1 · $0.00 so far" summary={summary} error={error} />
             {wait !== "running" ? (
               <button type="button" className="mt-3 rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => setWait(null)}>

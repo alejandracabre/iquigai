@@ -4,6 +4,7 @@ import { useState } from "react";
 import { saveMasterCv, tidyMasterCv } from "@/app/actions/match";
 import { CV_ERRORS, extractCvText, MAX_CV_BYTES } from "@/lib/cv-extract";
 import { errorText } from "@/lib/error-text";
+import { useUnsavedChanges } from "@/components/SettingsNav";
 
 export const REPLACE_CV_QUESTION = "Replace your current Master CV with the text from this file? Nothing is saved until you click Save.";
 
@@ -14,6 +15,7 @@ export function MasterCvForm({ initial, aiReady }: { initial: string; aiReady: b
   const [note, setNote] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const unsaved = text !== savedText;
+  useUnsavedChanges(unsaved);
 
   async function onFile(input: HTMLInputElement) {
     const file = input.files?.[0];

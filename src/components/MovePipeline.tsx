@@ -108,7 +108,7 @@ export function MovePipelineControl({
         </button>
       ) : null}
       {open ? (
-    <div className={`flex flex-col gap-3 ${compact ? "absolute right-0 top-full z-20 mt-2 w-64 rounded-lg border border-line bg-card p-3 shadow-paper" : "mt-4 rounded-lg border border-line p-3"}`}>
+    <div className={`flex flex-col gap-3 ${compact ? "absolute right-0 top-full z-20 mt-2 w-64 rounded-lg border border-line bg-raised p-3 shadow-paper" : "mt-4 rounded-lg border border-line p-3"}`}>
       <p className="text-sm font-semibold">{moveButtonLabel(card.pipeline, pipelineNames)}</p>
       <div className="flex flex-col gap-1 text-sm">
         Stage

@@ -10,13 +10,14 @@ import { DraftsSection } from "@/components/DraftsSection";
 import { GmailDraftButtons } from "@/components/GmailDraftButtons";
 import { JourneyTimeline } from "@/components/JourneyTimeline";
 import { MovePipelineControl } from "@/components/MovePipeline";
+import { DiscardDialog, MovePipelineButton, StageOptions } from "@/components/MoveMenu";
 import { MatchRate } from "@/components/MatchRate";
 import { LeadScore } from "@/components/LeadScore";
 import { DrawerErrorBoundary } from "@/components/DrawerErrorBoundary";
 import { JobDescription } from "@/components/JobDescription";
 import { PmRoles, type PmRolePatch } from "@/components/PmRoles";
 import { absorbUrlFields, displayCompany, linkedinSearchHref, looksLikeUrl } from "@/lib/card-links";
-import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvider";
+import { usePipelineLabels } from "@/components/PipelineProvider";
 import { logJourneyActivity } from "@/app/actions/journey";
 import { ACTIVITY_TYPES, touchIcon, type ActivityType } from "@/lib/card-journey";
 import { crmBrand } from "@/lib/config";
@@ -26,7 +27,7 @@ import { ENRICH_FIELDS, cardNeedsEnrich, fieldNote, metaAfterEdits, valuesFromCa
 import type { JourneyPatch } from "@/app/actions/journey";
 import type { BoardCard } from "@/lib/board";
 import { linkParts, safeHref } from "@/lib/links";
-import { moveButtonLabel, stepChoices, type PipelineUndo } from "@/lib/pipeline-move";
+import { MOVE_OPTION, saveThenMove, stepChoices, type PipelineUndo } from "@/lib/pipeline-move";
 import { errorText } from "@/lib/error-text";
 import { browserCardCheckEnv, startCardCheck } from "@/lib/card-check";
 import { mergeIncoming } from "@/lib/card-sync";
@@ -35,7 +36,6 @@ import { countSummary, jobPostSummary, matchSummary, nextStepSummary, notesSumma
 import { SAVED_MS, nextSaveStatus, saveStatusText, type SaveEvent, type SaveStatus } from "@/lib/save-status";
 
 const SIZE_KEY = "ale-crm-record-size";
-const MOVE_OPTION = "__move";
 const PRESETS = { S: 640, M: 900, L: 1200 } as const;
 
 type Panel = Awaited<ReturnType<typeof loadRecordPanel>>;
@@ -111,7 +111,6 @@ function RecordDrawerBody({
   const [baseline, setBaseline] = useState(() => snapshot(...cardValues(card)));
 
   const labels = usePipelineLabels();
-  const second = useSecondPipeline();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [contacts, setContacts] = useState<CardPerson[]>([]);
   const [journeyTick, setJourneyTick] = useState(0);
@@ -269,6 +268,12 @@ function RecordDrawerBody({
     }
   }
 
+  // Header button and the stage dropdown's last option both land here.
+  function requestPipelineMove() {
+    if (dirty) setDiscard("move");
+    else setMoveOpen(true);
+  }
+
   function requestClose() {
     if (dirty) setDiscard("close");
     else onClose();
@@ -282,6 +287,13 @@ function RecordDrawerBody({
       return;
     }
     onClose();
+  }
+
+  // "Save and move" in the discard dialog: save, then open the move box.
+  // A failed save closes the dialog so the header shows why.
+  async function saveAndMove() {
+    await saveThenMove(save, () => setMoveOpen(true));
+    setDiscard(null);
   }
 
   function resetToCard() {
@@ -362,12 +374,13 @@ function RecordDrawerBody({
     markSave({ type: "done" });
   }
 
-  async function save() {
-    if (pending) return;
+  // True when the card saved.
+  async function save(): Promise<boolean> {
+    if (pending) return false;
     const reason = stage === "Discarded" || stage === "Lost" ? label.trim() : "";
     if ((stage === "Discarded" || stage === "Lost") && !reason) {
       markSave({ type: "fail", message: "Pick a label." });
-      return;
+      return false;
     }
     const matchValue = matchRate.trim() ? Number(matchRate) : null;
     setError(null);
@@ -445,9 +458,11 @@ function RecordDrawerBody({
       setChangedElsewhere(false);
       onSaved(nextCard);
       markSave({ type: "done" });
+      return true;
     } catch (caught) {
       // The fields keep what was typed. Only the message changes.
       markSave({ type: "fail", message: errorText(caught, "Couldn't save that record.") });
+      return false;
     }
   }
 
@@ -508,7 +523,7 @@ function RecordDrawerBody({
   const findHref = linkedinSearchHref(displayCompany({ company: company || null, name }).title);
 
   return (
-    <div className="fixed inset-0 z-50 bg-ink/40" onMouseDown={requestClose}>
+    <div className="fixed inset-0 z-50 bg-scrim" onMouseDown={requestClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -557,19 +572,13 @@ function RecordDrawerBody({
                 value={stage}
                 onChange={(event) => {
                   if (event.target.value === MOVE_OPTION) {
-                    if (dirty) setDiscard("move");
-                    else setMoveOpen(true);
+                    requestPipelineMove();
                     return;
                   }
                   chooseColumn(event.target.value);
                 }}
               >
-                {stagesFor(card.pipeline).map((item) => (
-                  <option key={item} value={item}>
-                    {item}
-                  </option>
-                ))}
-                {second ? <option value={MOVE_OPTION}>{moveButtonLabel(card.pipeline, labels)}</option> : null}
+                <StageOptions pipeline={card.pipeline} stages={stagesFor(card.pipeline)} />
               </select>
               {label ? <span>· {label}</span> : null}
             </p>
@@ -598,6 +607,7 @@ function RecordDrawerBody({
               onPatch={(_id, patch) => applyEnrich(patch)}
               onRemove={onRemove}
             />
+            <MovePipelineButton pipeline={card.pipeline} onClick={requestPipelineMove} />
             {saveStatus.state === "saved" ? (
               <span role="status" aria-live="polite" className="text-sm font-semibold text-accent">
                 Saved
@@ -611,19 +621,19 @@ function RecordDrawerBody({
             >
               {pending ? "Saving..." : "Save"}
             </button>
-            <MovePipelineControl
-              card={card}
-              compact
-              hideButton
-              open={moveOpen}
-              onOpenChange={setMoveOpen}
-              onBeforeOpen={() => {
-                if (!dirty) return true;
-                setDiscard("move");
-                return false;
-              }}
-              onMoved={onMoved}
-            />
+            {moveOpen ? (
+              <MovePipelineControl
+                card={card}
+                compact
+                hideButton
+                open
+                onOpenChange={setMoveOpen}
+                onMoved={(next, undo) => {
+                  setMoveOpen(false);
+                  onMoved(next, undo);
+                }}
+              />
+            ) : null}
             {phone ? null : (
               <div className="flex rounded-lg border border-line p-0.5 text-sm" role="group" aria-label="Window size">
                 {(Object.keys(PRESETS) as (keyof typeof PRESETS)[]).map((key) => (
@@ -934,19 +944,7 @@ function RecordDrawerBody({
           />
         )}
         {discard ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-ink/40">
-            <div className="w-72 rounded-[12px] bg-card p-4 shadow-paper">
-              <p className="text-sm font-semibold">Discard changes?</p>
-              <div className="mt-4 flex gap-2">
-                <button type="button" className="cursor-pointer rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-on-accent" onClick={confirmDiscard}>
-                  Discard
-                </button>
-                <button type="button" className="cursor-pointer rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => setDiscard(null)}>
-                  Keep editing
-                </button>
-              </div>
-            </div>
-          </div>
+          <DiscardDialog intent={discard} saving={pending} onSaveAndMove={() => void saveAndMove()} onDiscard={confirmDiscard} onCancel={() => setDiscard(null)} />
         ) : null}
       </div>
     </div>

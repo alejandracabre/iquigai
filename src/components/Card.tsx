@@ -4,10 +4,12 @@ import { useDraggable } from "@dnd-kit/core";
 import { BoardRunMatch } from "@/components/BoardRunMatch";
 import { CardLinks } from "@/components/CardLinks";
 import { LeadScoreMark } from "@/components/LeadScoreMark";
+import { StageOptions } from "@/components/MoveMenu";
 import { restoreLead, saveLeadVerdict } from "@/app/actions/lead-quality";
 import { LeadVerdict } from "@/components/LeadVerdict";
 import { boardLines, defaultTemplate, type TemplateStep } from "@/lib/card-journey";
 import { displayCompany } from "@/lib/card-links";
+import { MOVE_OPTION } from "@/lib/pipeline-move";
 import { isInactiveRecord, isInactiveStage } from "@/lib/constants";
 import { pillClass } from "@/lib/status";
 import { daysSince, formatDisplayDate } from "@/lib/dates";
@@ -23,6 +25,7 @@ export function Card({
   card,
   stages,
   onStageChange,
+  onMovePipeline,
   onOpen,
   onQuick,
   overdue = false,
@@ -38,6 +41,7 @@ export function Card({
   card: BoardCard;
   stages: readonly string[];
   onStageChange: (card: BoardCard, stage: string) => void;
+  onMovePipeline?: (card: BoardCard) => void;
   onOpen: (card: BoardCard) => void;
   onQuick?: (card: BoardCard) => void;
   overdue?: boolean;
@@ -77,7 +81,7 @@ export function Card({
   const ageTip = age !== null && age >= 14 ? `${age} days since last event` : null;
   const style = {
     ...(transform ? { transform: `translate3d(${Math.round(transform.x)}px, ${Math.round(transform.y)}px, 0)` } : {}),
-    ...(overdue ? { borderLeft: "3px solid #C4841D" } : {}),
+    ...(overdue ? { borderLeft: "3px solid var(--warning)" } : {}),
   };
 
   return (
@@ -122,13 +126,12 @@ export function Card({
           className="max-w-28 shrink-0 rounded border border-line bg-card px-1 py-0.5 text-xs md:opacity-0 md:group-hover:opacity-100 md:focus:opacity-100"
           onPointerDown={(event) => event.stopPropagation()}
           onKeyDown={(event) => event.stopPropagation()}
-          onChange={(event) => onStageChange(card, event.target.value)}
+          onChange={(event) => {
+            if (event.target.value === MOVE_OPTION) onMovePipeline?.(card);
+            else onStageChange(card, event.target.value);
+          }}
         >
-          {stages.map((stage) => (
-            <option key={stage} value={stage}>
-              {stage}
-            </option>
-          ))}
+          <StageOptions pipeline={card.pipeline} stages={stages} canMove={Boolean(onMovePipeline)} />
         </select>
       </div>
       {shown.subtitle ? <p className="mt-1 text-ink-muted">{shown.subtitle}</p> : null}
@@ -194,7 +197,7 @@ export function Card({
           ) : null}
           {lines.next ? (
             <p
-              className={`truncate ${lines.next.tone === "plan" ? "text-accent" : lines.next.tone === "overdue" ? "text-accent-warm" : "text-[#C4841D]"}`}
+              className={`truncate ${lines.next.tone === "plan" ? "text-accent" : lines.next.tone === "overdue" ? "text-accent-warm" : "text-warning-text"}`}
               title={`${lines.next.icon} ${lines.next.text}`}
             >
               {lines.next.icon} {lines.next.text}

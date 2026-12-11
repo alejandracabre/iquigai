@@ -468,6 +468,10 @@ model AppSetting {
   crmName      String  @default("")
   ownerName    String  @default("")
   ownerSiteUrl String?
+  // Board column sorts per pipeline: { job: { all, columns: { Lead: "lead-score" } } }
+  boardSort    Json?
+  // Company fit is an optional research estimate. Hidden unless turned on.
+  showCompanyFit Boolean @default(false)
 }
 
 model AiSetting {

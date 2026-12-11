@@ -20,8 +20,8 @@ export class DrawerErrorBoundary extends Component<{ children: ReactNode; onClos
   render() {
     if (!this.state.failed) return this.props.children;
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-        <div role="alertdialog" aria-modal="true" aria-labelledby="drawer-error-text" className="flex max-w-sm flex-col gap-3 rounded-[12px] bg-card p-5 shadow-paper">
+      <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
+        <div role="alertdialog" aria-modal="true" aria-labelledby="drawer-error-text" className="flex max-w-sm flex-col gap-3 rounded-[12px] bg-raised p-5 shadow-paper">
           <p id="drawer-error-text" className="text-sm text-ink">
             {DRAWER_ERROR_TEXT}
           </p>

@@ -19,6 +19,10 @@ export function usePipelineLabels(): Record<Pipeline, string> {
   return { job: view.jobLabel, fractional: view.fractionalLabel };
 }
 
+export function useShowCompanyFit(): boolean {
+  return usePipelineView().showCompanyFit ?? false;
+}
+
 export function useSecondPipeline(): boolean {
   return usePipelineView().secondPipeline;
 }

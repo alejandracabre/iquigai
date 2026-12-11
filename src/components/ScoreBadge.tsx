@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { scoreTip } from "@/lib/scores";
 import { formatUsd } from "@/lib/ai-prices";
 
 export type ScoreDetail = {
@@ -45,7 +46,7 @@ export function ScoreBadge({
     score >= 70
       ? "bg-accent text-on-accent"
       : score >= 50
-        ? "bg-[#e8d7c3] text-[#6b4e32]"
+        ? "bg-score-mid-bg text-score-mid-text"
         : "bg-divider text-ink-muted";
 
   return (
@@ -54,6 +55,7 @@ export function ScoreBadge({
         type="button"
         className={`shrink-0 cursor-pointer rounded-full px-1.5 text-xs font-semibold leading-4 ${tone}`}
         aria-label={`Match ${score}`}
+        title={scoreTip("match", `Match ${score}`)}
         aria-expanded={open}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => {
@@ -69,7 +71,7 @@ export function ScoreBadge({
       </button>
       {open ? (
         <span
-          className="absolute left-0 top-full z-30 mt-1 w-56 rounded-lg border border-line bg-card p-2 text-left text-xs font-normal text-ink shadow-paper"
+          className="absolute left-0 top-full z-30 mt-1 w-56 rounded-lg border border-line bg-raised p-2 text-left text-xs font-normal text-ink shadow-paper"
           onPointerDown={(event) => event.stopPropagation()}
           onClick={(event) => event.stopPropagation()}
         >

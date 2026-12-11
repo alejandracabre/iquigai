@@ -66,6 +66,8 @@ export type BoardCard = {
   openTaskCount: number;
   aliases: string[];
   createdAt: string;
+  // When the card entered its current stage. Older callers may leave it out.
+  stageEnteredAt?: string | null;
   disqualifiedAt: string | null;
   ruleFlag: string | null;
   leadScore: number | null;
@@ -103,7 +105,6 @@ export function sortDiscarded(cards: BoardCard[]): BoardCard[] {
   });
 }
 
-export type BoardSort = "activity" | "match" | "fit" | "name";
 export type BoardScoreFilter = "all" | "70" | "50" | "roles";
 
 export function passesScoreFilter(card: BoardCard, filter: BoardScoreFilter): boolean {
@@ -112,35 +113,6 @@ export function passesScoreFilter(card: BoardCard, filter: BoardScoreFilter): bo
   if (card.matchRate == null) return false;
   if (filter === "70") return card.matchRate >= 70;
   return card.matchRate >= 50;
-}
-
-export function sortBoard(cards: BoardCard[], mode: BoardSort): BoardCard[] {
-  const list = [...cards];
-  if (mode === "match") return list.sort((a, b) => numberDesc(a.matchRate, b.matchRate) || byName(a, b));
-  if (mode === "fit") return list.sort((a, b) => numberDesc(a.companyFit, b.companyFit) || byName(a, b));
-  if (mode === "name") return list.sort(byName);
-  return list.sort((a, b) => activityAt(b) - activityAt(a) || byName(a, b));
-}
-
-export function sortLeadColumn(cards: BoardCard[]): BoardCard[] {
-  return [...cards].sort((a, b) => numberDesc(a.leadScore, b.leadScore) || byName(a, b));
-}
-
-function numberDesc(left: number | null, right: number | null): number {
-  if (left == null && right == null) return 0;
-  if (left == null) return 1;
-  if (right == null) return -1;
-  return right - left;
-}
-
-function activityAt(card: BoardCard): number {
-  const iso = card.lastTouchDate ?? card.firstContactDate ?? card.updatedAt;
-  const time = Date.parse(iso);
-  return Number.isNaN(time) ? 0 : time;
-}
-
-function byName(a: BoardCard, b: BoardCard): number {
-  return (a.company || a.name).localeCompare(b.company || b.name, undefined, { sensitivity: "base" });
 }
 
 export function sortCards(cards: BoardCard[]): BoardCard[] {
