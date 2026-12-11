@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { acceptLeadRule, dismissLeadRule, saveLeadRules } from "@/app/actions/lead-rules";
 import type { LeadRules, RuleSuggestion } from "@/lib/lead-rules";
+import { fieldsDirty, markFieldsSaved, type FieldLike } from "@/lib/settings-nav";
+import { useUnsavedChanges } from "@/components/SettingsNav";
 
 export function LeadPreferences({
   rules,
@@ -14,6 +16,9 @@ export function LeadPreferences({
   likes: string[];
 }) {
   const [pending, setPending] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  useUnsavedChanges(dirty);
 
   async function save(form: FormData) {
     setPending(true);
@@ -31,6 +36,8 @@ export function LeadPreferences({
         minimumComp: String(form.get("minimumComp") ?? ""),
         autoDisqualify: form.get("autoDisqualify") === "on",
       });
+      if (formRef.current) markFieldsSaved(formRef.current.elements as unknown as ArrayLike<FieldLike>);
+      setDirty(false);
     } finally {
       setPending(false);
     }
@@ -38,7 +45,12 @@ export function LeadPreferences({
 
   return (
     <div className="flex flex-col gap-4 text-sm">
-      <form action={save} className="flex flex-col gap-2">
+      <form
+        ref={formRef}
+        action={save}
+        className="flex flex-col gap-2"
+        onChange={(event) => setDirty(fieldsDirty(event.currentTarget.elements as unknown as ArrayLike<FieldLike>))}
+      >
         <h3 className="font-semibold">Rules I set</h3>
         <label className="flex flex-col gap-1">
           Role must contain

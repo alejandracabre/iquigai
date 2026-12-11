@@ -13,6 +13,8 @@ import { matchHandoff, matchState } from "@/lib/match";
 import { ElfWait } from "@/components/ElfWait";
 import { formatUsd, type AiQuote } from "@/lib/ai-prices";
 import { errorText } from "@/lib/error-text";
+import { useShowCompanyFit } from "@/components/PipelineProvider";
+import { SCORE_HELP } from "@/lib/scores";
 
 export function MatchRate({
   recordId,
@@ -153,11 +155,7 @@ export function MatchRate({
 
   return (
     <div className="flex flex-col gap-2 text-sm">
-      {view.companyFit != null ? (
-        <p className="text-ink-muted" title="Estimated from industry and stage, not from my CV.">
-          Company fit (research estimate) · {view.companyFit}
-        </p>
-      ) : null}
+      <CompanyFitLine value={view.companyFit} />
       {state === "no_cv" ? <p className="text-ink-muted">Add your Master CV in Settings to match this role.</p> : null}
       {state === "no_jd" ? (
         <>
@@ -184,7 +182,7 @@ export function MatchRate({
             <span className="text-ink">{matchWord(view.score)}</span>
             {view.override && !view.matchedAt ? <span className="text-xs text-ink-muted">set by hand</span> : null}
             {view.stale ? (
-              <span className="rounded-full bg-[#C4841D]/15 px-2 py-0.5 text-xs font-semibold text-[#9a6512] dark:text-[#e0b062]" title="The Master CV or the job description changed since this match.">
+              <span className="rounded-full bg-warning/15 px-2 py-0.5 text-xs font-semibold text-warning-text" title="The Master CV or the job description changed since this match.">
                 Out of date
               </span>
             ) : null}
@@ -246,8 +244,8 @@ export function MatchRate({
       {error && wait !== "error" ? <p className="text-accent-warm">{error}</p> : null}
       {quote ? <AiCostDialog quote={quote} onAccept={() => void score()} onCancel={() => setQuote(null)} /> : null}
       {wait ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-lg border border-line bg-card p-4 shadow-paper">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
+          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-lg border border-line bg-raised p-4 shadow-paper">
             <ElfWait task="match" status={wait} progress="1 of 1 · batch 1 of 1 · $0.00 so far" summary={summary} error={error} />
             {wait !== "running" ? (
               <button type="button" className="mt-3 rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => setWait(null)}>
@@ -360,8 +358,8 @@ export function MatchFlow({ ids }: { ids: string[] }) {
       {error && !wait ? <span className="text-xs text-accent-warm">{error}</span> : null}
       {quote ? <AiCostDialog quote={quote} onAccept={() => void run()} onCancel={() => setQuote(null)} /> : null}
       {wait ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div role="dialog" aria-modal="true" className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border border-line bg-card p-4 shadow-paper">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
+          <div role="dialog" aria-modal="true" className="max-h-[85dvh] w-full max-w-md overflow-y-auto rounded-lg border border-line bg-raised p-4 shadow-paper">
             <ElfWait
               task="match"
               status={wait}
@@ -388,5 +386,16 @@ export function MatchFlow({ ids }: { ids: string[] }) {
         </div>
       ) : null}
     </>
+  );
+}
+
+// Company fit in the card window. Hidden unless it is turned on in Settings.
+export function CompanyFitLine({ value }: { value: number | null }) {
+  const showFit = useShowCompanyFit();
+  if (!showFit || value == null) return null;
+  return (
+    <p className="text-ink-muted" title={SCORE_HELP.fit}>
+      Company fit (research estimate) · {value}
+    </p>
   );
 }

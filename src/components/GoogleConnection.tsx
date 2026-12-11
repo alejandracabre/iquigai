@@ -210,7 +210,7 @@ function ConnectionRow({
         </button>
         <div className="flex shrink-0 items-center gap-1">{actions}</div>
       </div>
-      {error ? <p className="px-3 pb-2 pl-8 text-[13px] break-words text-[#b33a3a]">{error}</p> : null}
+      {error ? <p className="px-3 pb-2 pl-8 text-[13px] break-words text-danger">{error}</p> : null}
       {open ? <div className="px-3 pb-2 pl-8 text-[13px] text-ink-muted">{detail}</div> : null}
     </div>
   );
@@ -235,7 +235,7 @@ function PermissionDetail({ permissions }: { permissions: Permission[] }) {
 }
 
 function Dot({ tone }: { tone: Tone }) {
-  const color = tone === "ok" ? "bg-[#2f7d4a]" : tone === "warn" ? "bg-[#c48a12]" : "bg-[#b33a3a]";
+  const color = tone === "ok" ? "bg-success" : tone === "warn" ? "bg-warning-dot" : "bg-danger";
   return <span className={`size-2 shrink-0 rounded-full ${color}`} aria-hidden="true" />;
 }
 
@@ -339,8 +339,8 @@ function MailSync({ onProblem }: { onProblem: (detail: string) => void }) {
       </button>
       {quote ? <AiCostDialog quote={quote} onAccept={accept} onCancel={() => setQuote(null)} /> : null}
       {wait ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4">
-          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-lg border border-line bg-card p-4 shadow-paper">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4">
+          <div role="dialog" aria-modal="true" className="w-full max-w-md rounded-lg border border-line bg-raised p-4 shadow-paper">
             <ElfWait
               task="gmail"
               status={wait}
@@ -383,7 +383,7 @@ function SavedClient({ onResult }: { onResult: (result: { ok: boolean; detail: s
           </button>
         </form>
       </div>
-      {result ? <p className={result.ok ? "pt-1 text-ink" : "pt-1 text-[#b33a3a]"}>{result.detail}</p> : null}
+      {result ? <p className={result.ok ? "pt-1 text-ink" : "pt-1 text-danger"}>{result.detail}</p> : null}
     </div>
   );
 }

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveGeneralSettings } from "@/app/actions/general";
 import { errorText } from "@/lib/error-text";
+import { useUnsavedChanges } from "@/components/SettingsNav";
 
 export function GeneralSettingsForm({
   crmName,
@@ -20,12 +21,15 @@ export function GeneralSettingsForm({
   const [site, setSite] = useState(ownerSiteUrl);
   const [status, setStatus] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState({ name: crmName, owner: ownerName, site: ownerSiteUrl });
+  useUnsavedChanges(name !== saved.name || owner !== saved.owner || site !== saved.site);
 
   async function save() {
     setPending(true);
     setStatus(null);
     try {
       await saveGeneralSettings({ crmName: name, ownerName: owner, ownerSiteUrl: site });
+      setSaved({ name, owner, site });
       setStatus("Saved.");
       router.refresh();
     } catch (caught) {

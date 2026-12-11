@@ -8,7 +8,7 @@ import { PoweredBy } from "@/components/PoweredBy";
 import { PwaRegister } from "@/components/PwaRegister";
 import { crmBasePath, crmConfig, publicCrmConfig, withBasePath } from "@/lib/config";
 import { PREVIEW_READ_ONLY, previewReadOnly } from "@/lib/database-host";
-import { loadGeneralSettings } from "@/lib/general-settings";
+import { loadGeneralSettings, loadShowCompanyFit } from "@/lib/general-settings";
 import { loadHeaderStatus } from "@/lib/header-status-load";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 import { loadPipelineSettings } from "@/lib/pipeline-settings";
@@ -57,7 +57,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
 
 async function PipelineFrame({ children }: { children: ReactNode }) {
   await connection();
-  const [settings, general, signedIn] = await Promise.all([loadPipelineSettings(), loadGeneralSettings(), isSignedIn()]);
+  const [settings, general, signedIn, showCompanyFit] = await Promise.all([loadPipelineSettings(), loadGeneralSettings(), isSignedIn(), loadShowCompanyFit()]);
   const brand = publicCrmConfig();
   // The login page never learns whether AI or Google is connected.
   const status = signedIn ? await loadHeaderStatus() : brand.status;
@@ -70,6 +70,7 @@ async function PipelineFrame({ children }: { children: ReactNode }) {
     fractionalLabel: settings.fractional,
     secondPipeline: settings.secondEnabled,
     status,
+    showCompanyFit,
   };
   return (
     <>

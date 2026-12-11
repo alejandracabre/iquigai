@@ -5,6 +5,7 @@ import { saveProcess } from "@/app/actions/journey";
 import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvider";
 import { stagesFor, type Pipeline } from "@/lib/constants";
 import { errorText } from "@/lib/error-text";
+import { useUnsavedChanges } from "@/components/SettingsNav";
 
 const inputClass = "w-full rounded-lg border border-line bg-card px-2 py-1 text-sm";
 
@@ -27,6 +28,8 @@ function PipelineEditor({ pipeline, initial }: { pipeline: Pipeline; initial: Dr
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
+  useUnsavedChanges(JSON.stringify(steps) !== baseline);
   const stages = stagesFor(pipeline);
 
   function move(from: number, to: number) {
@@ -44,6 +47,7 @@ function PipelineEditor({ pipeline, initial }: { pipeline: Pipeline; initial: Dr
     setSaved(false);
     try {
       await saveProcess(pipeline, steps);
+      setBaseline(JSON.stringify(steps));
       setSaved(true);
     } catch (caught) {
       setError(errorText(caught, "Couldn't save these steps."));

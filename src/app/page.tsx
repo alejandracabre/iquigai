@@ -16,6 +16,7 @@ import { ruleBreach } from "@/lib/lead-rules";
 import { tileMatchScore } from "@/lib/tile-score";
 import { loadLeadRules } from "@/lib/lead-rules-store";
 import { loadPipelineSettings } from "@/lib/pipeline-settings";
+import { loadBoardSortPrefs } from "@/lib/board-sort-store";
 import { UpdateBanner } from "@/components/UpdateBanner";
 import { appVersion } from "@/lib/app-version";
 import { latestRelease } from "@/lib/updates-store";
@@ -60,7 +61,7 @@ async function BoardPage({
   const startDisqualified = params.disqualified === "1";
   const startSearch = params.search === "1";
   const startOpenId = typeof params.open === "string" ? params.open : null;
-  const [records, due, inboxCount, templates, dismissals, leadRules] = await Promise.all([
+  const [records, due, inboxCount, templates, dismissals, leadRules, sortPrefs] = await Promise.all([
     db.record
       .findMany({
     include: {
@@ -82,6 +83,7 @@ async function BoardPage({
     readTemplates(),
     db.duplicateDismissal.findMany({ select: { leftId: true, rightId: true } }),
     loadLeadRules(),
+    loadBoardSortPrefs(),
   ]);
   const sharedBy = new Map<string, number>();
   for (const record of records) sharedBy.set(record.companyId, (sharedBy.get(record.companyId) ?? 0) + 1);
@@ -161,6 +163,7 @@ async function BoardPage({
     openTaskCount: record.tasks.length,
     aliases: parseAliases(record.aliases),
     createdAt: record.createdAt.toISOString(),
+    stageEnteredAt: record.stageEnteredAt?.toISOString() ?? null,
     disqualifiedAt: record.disqualifiedAt?.toISOString() ?? null,
     leadScore: record.leadScore,
     leadVerdict: record.leadVerdict,
@@ -203,6 +206,7 @@ async function BoardPage({
       dismissedPairs={dismissals.map((item) => pairKey(item.leftId, item.rightId))}
       overdueCount={due.overdueCount}
       inboxCount={inboxCount}
+      sortPrefs={sortPrefs}
     />
   );
 }

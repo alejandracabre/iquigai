@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
 import { clearPresetDefaults, keepPresetDefaults } from "@/app/actions/lead-rules";
 import { errorText } from "@/lib/error-text";
@@ -44,6 +45,9 @@ export function PresetNotice() {
         >
           {pending === "keep" ? "Saving..." : "Keep"}
         </button>
+        <Link href="/settings#lead-preferences" className="font-semibold text-accent hover:underline">
+          See Lead preferences
+        </Link>
         {error ? <span className="text-accent-warm">{error}</span> : null}
       </div>
     </div>

@@ -207,8 +207,8 @@ function MergeDialog({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-4 sm:items-center">
-      <div role="dialog" aria-modal="true" className="max-h-[85dvh] w-full max-w-3xl overflow-y-auto rounded-lg border border-line bg-card p-4 shadow-paper">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-4 sm:items-center">
+      <div role="dialog" aria-modal="true" className="max-h-[85dvh] w-full max-w-3xl overflow-y-auto rounded-lg border border-line bg-raised p-4 shadow-paper">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-base font-semibold">Merge cards</h2>
           <button type="button" className="text-sm text-ink-muted" onClick={onClose}>

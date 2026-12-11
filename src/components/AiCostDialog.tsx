@@ -14,12 +14,12 @@ export function AiCostDialog({
   onCancel: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-scrim p-4" onClick={onCancel}>
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="ai-cost-title"
-        className="w-full max-w-md rounded-lg border border-line bg-card p-4 shadow-paper"
+        className="w-full max-w-md rounded-lg border border-line bg-raised p-4 shadow-paper"
         onClick={(event) => event.stopPropagation()}
       >
         <h2 id="ai-cost-title" className="text-base font-semibold">

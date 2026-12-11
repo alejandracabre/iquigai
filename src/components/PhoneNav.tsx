@@ -32,7 +32,7 @@ export function PhoneNav({
           <span className="relative">
             Today
             {overdueCount > 0 ? (
-              <span className="absolute -right-4 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#C4841D] px-1 text-[10px] font-semibold leading-none text-white">
+              <span className="absolute -right-4 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-warning px-1 text-[10px] font-semibold leading-none text-on-warning">
                 {overdueCount > 9 ? "9+" : overdueCount}
               </span>
             ) : null}

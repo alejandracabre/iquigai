@@ -15,11 +15,24 @@
   --accent-warm-bg: #f2ddd0;
   --on-accent: #ffffff;
   --good: #3f7a4a;
-  --bg-dark: #2a2420;
-  --on-dark: #f3ece1;
-  --on-dark-muted: #cfc4b4;
+  --bg-dark: #0d0d0d;
+  --on-dark: #ededed;
+  --on-dark-muted: #a3a3a3;
+  --bg-raised: var(--bg-card);
+  --scrim: color-mix(in oklab, var(--text) 40%, transparent);
+  --paper-shadow: 0 1px 3px color-mix(in srgb, #2a2420 12%, transparent), 0 8px 24px color-mix(in srgb, #2a2420 8%, transparent);
   --radius: 0.5rem;
   --status-ghosted: #8a7a68;
+  /* Status colors for errors, success, warnings and score badges. */
+  --danger: #b33a3a;
+  --success: #2f7d4a;
+  --warning: #c4841d;
+  --warning-text: #9a6512;
+  --warning-dot: #c48a12;
+  --on-warning: #ffffff;
+  --status-off: #8a8178;
+  --score-mid-bg: #e8d7c3;
+  --score-mid-text: #6b4e32;
   --status-parked: #cfc4b4;
   --source-cold: var(--accent);
   --source-recruiter: var(--text-muted);
@@ -31,15 +44,36 @@
   --chart-axis: var(--text-muted);
 }
 
-/* Dark mode keeps the named dark tokens and repoints the page colors. */
+/* Dark mode: neutral near black, no warm tint. Three surface steps:
+   page, cards and panels, then raised menus, dialogs and fields. */
 html.dark {
   --bg: var(--bg-dark);
-  --bg-card: color-mix(in srgb, var(--on-dark) 6%, var(--bg-dark));
-  --border: color-mix(in srgb, var(--on-dark) 20%, transparent);
-  --divider: color-mix(in srgb, var(--on-dark) 20%, transparent);
+  --bg-card: #171717;
+  --bg-raised: #1f1f1f;
+  --border: #2a2a2a;
+  --divider: #2a2a2a;
+  --scrim: color-mix(in srgb, #000000 60%, transparent);
+  --paper-shadow: 0 1px 3px color-mix(in srgb, #000000 40%, transparent), 0 8px 24px color-mix(in srgb, #000000 35%, transparent);
+  --status-ghosted: #737373;
+  --status-parked: #a3a3a3;
+  --danger: #ef8a8a;
+  --success: #6cc08b;
+  --warning: #e0b062;
+  --warning-text: #e0b062;
+  --warning-dot: #e0b062;
+  --on-warning: var(--bg-dark);
+  --status-off: #a3a3a3;
+  --score-mid-bg: #e0b062;
+  --score-mid-text: var(--bg-dark);
   --text: var(--on-dark);
   --text-muted: var(--on-dark-muted);
   --good: #8cc79a;
+  /* Lighter accents so links and accent text pass WCAG AA (4.5:1) on cards and the page.
+     Accent buttons and badges then take dark text. */
+  --accent: #8fb8e0;
+  --accent-hover: #a9c7e8;
+  --accent-warm: #f0a07c;
+  --on-accent: var(--bg-dark);
   --chart-grid: var(--border);
   --chart-axis: var(--text-muted);
 }
@@ -50,6 +84,8 @@ html.dark {
   --font-sans: var(--font-inter), sans-serif;
   --color-page: var(--bg);
   --color-card: var(--bg-card);
+  --color-raised: var(--bg-raised);
+  --color-scrim: var(--scrim);
   --color-line: var(--border);
   --color-divider: var(--divider);
   --color-ink: var(--text);
@@ -61,11 +97,20 @@ html.dark {
   --color-accent-warm-bg: var(--accent-warm-bg);
   --color-on-accent: var(--on-accent);
   --color-good: var(--good);
+  --color-danger: var(--danger);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-warning-text: var(--warning-text);
+  --color-warning-dot: var(--warning-dot);
+  --color-on-warning: var(--on-warning);
+  --color-status-off: var(--status-off);
+  --color-score-mid-bg: var(--score-mid-bg);
+  --color-score-mid-text: var(--score-mid-text);
   --color-background: var(--bg);
   --color-foreground: var(--text);
   --color-border: var(--border);
   --radius-lg: var(--radius);
-  --shadow-paper: 0 1px 3px color-mix(in srgb, #2a2420 12%, transparent), 0 8px 24px color-mix(in srgb, #2a2420 8%, transparent);
+  --shadow-paper: var(--paper-shadow);
 }
 
 html {
@@ -115,11 +160,19 @@ body {
 }
 .tone-ghosted {
   background: var(--status-ghosted);
-  color: var(--on-accent);
+  color: #ffffff;
 }
 .tone-parked {
   background: var(--status-parked);
   color: #2a2420;
+}
+html.dark .tone-parked {
+  color: var(--bg-dark);
+}
+
+/* Dark mode fields sit one step above the card they are on. */
+html.dark :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea).bg-card {
+  background-color: var(--bg-raised);
 }
 
 .elf-frame { opacity: 0; }

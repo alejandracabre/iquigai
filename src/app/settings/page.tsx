@@ -18,7 +18,8 @@ import { McpConnections } from "@/components/McpConnections";
 import { DemoCards } from "@/components/DemoCards";
 import { GeneralSettingsForm } from "@/components/GeneralSettingsForm";
 import { PipelineSettingsForm } from "@/components/PipelineSettingsForm";
-import { SettingsPanel } from "@/components/SettingsPanel";
+import { SettingsNav, type SettingsSectionView } from "@/components/SettingsNav";
+import { ScoresExplained } from "@/components/ScoresExplained";
 import { AI_GUESSES, AI_KIND_LABELS, formatUsd, isAiKind } from "@/lib/ai-prices";
 import { monthSpend } from "@/lib/ai-spend";
 import { TIMEZONE } from "@/lib/constants";
@@ -52,8 +53,9 @@ import { TOOLS_VERSION, toolModes, WRITE_TOOLS, WRITE_TOOL_LABELS } from "@/lib/
 import { appVersion } from "@/lib/app-version";
 import { UpdatesPanel } from "@/components/UpdatesPanel";
 import { latestRelease } from "@/lib/updates-store";
-import { updateWorkflowUrl } from "@/lib/updates";
-import { loadGeneralSettings } from "@/lib/general-settings";
+import { isNewer, needsReconnect, updateWorkflowUrl } from "@/lib/updates";
+import { defaultSection, sectionBadges, type SettingsSectionId } from "@/lib/settings-nav";
+import { loadGeneralSettings, loadShowCompanyFit } from "@/lib/general-settings";
 import { loadPipelineSettings } from "@/lib/pipeline-settings";
 
 export const maxDuration = 60;
@@ -114,13 +116,14 @@ async function SettingsPage({
     db.masterCv.findUnique({ where: { id: 1 } }),
     googleCredentials(),
   ]);
-  const [merges, databaseBytes, pipelines, demoCount, general, release] = await Promise.all([
+  const [merges, databaseBytes, pipelines, demoCount, general, release, showCompanyFit] = await Promise.all([
     db.mergeLog.findMany({ orderBy: { createdAt: "desc" }, take: 20 }),
     databaseSizeBytes(),
     loadPipelineSettings(),
     db.record.count({ where: { demo: true } }),
     loadGeneralSettings(),
     latestRelease(),
+    loadShowCompanyFit(),
   ]);
   const blobReady = Boolean(process.env.BLOB_READ_WRITE_TOKEN || process.env.BLOB_STORE_ID);
   const [leadRules, examples, dismissed] = await Promise.all([loadLeadRules(), leadExampleRows(), dismissedRuleKeys()]);
@@ -135,16 +138,28 @@ async function SettingsPage({
     group: GOOGLE_SCOPE_LABELS[scope].group,
     granted: account.scopes.includes(scope),
   }));
-  return (
-    <div className="mx-auto flex w-full max-w-[760px] flex-1 flex-col gap-3 px-4 pb-24 pt-4 md:pb-4" style={{ maxWidth: 760 }}>
-      <AppHeader inboxCount={inboxCount} />
-      <MainNav inboxCount={inboxCount} />
-      <div className="flex flex-col gap-2">
-        {preset ? <PresetNotice /> : null}
-        <SettingsPanel id="general" title="General">
+  const updateAvailable = Boolean(release && isNewer(release.version, appVersion()));
+  const badges = sectionBadges({
+    updateAvailable,
+    reconnectAi: Boolean(release && needsReconnect(TOOLS_VERSION, release.toolsVersion)),
+    masterCvSet: Boolean(masterCv?.text.trim()),
+    leadRulesSet: hasLeadRules(leadRules),
+    scoringFilterSet: scoreTitles.length > 0 || scorePlaces.length > 0,
+  });
+  const fallback: SettingsSectionId = defaultSection({ updateAvailable, googleNotice: notice !== null });
+  const sections: SettingsSectionView[] = [
+    {
+      id: "general",
+      content: (
+        <>
           <GeneralSettingsForm crmName={general.name} ownerName={general.ownerVoiceName} ownerSiteUrl={general.ownerSiteUrl} />
-        </SettingsPanel>
-        <SettingsPanel id="connections" title="Connections" defaultOpen>
+        </>
+      ),
+    },
+    {
+      id: "connections",
+      content: (
+        <>
           <GoogleConnection
             configured={googleClient !== null}
             clientSource={googleClient?.source ?? null}
@@ -170,8 +185,13 @@ async function SettingsPage({
               attempts: attempts(sync?.lastCalendarSyncAt, sync?.lastCalendarError, sync?.lastCalendarErrorAt, sync?.lastCalendarCheckAt, sync?.lastCalendarCheckError),
             }}
           />
-        </SettingsPanel>
-        <SettingsPanel id="mcp" title="AI connections">
+        </>
+      ),
+    },
+    {
+      id: "ai-connections",
+      content: (
+        <>
           <McpConnections
             connectorUrl={crmConfig().publicUrl ? mcpDiscovery(crmConfig().publicUrl).resource : ""}
             activity={(await listMcpActivity()).map((item) => ({
@@ -194,11 +214,21 @@ async function SettingsPage({
               revoked: Boolean(connection.revokedAt),
             }))}
           />
-        </SettingsPanel>
-        <SettingsPanel id="rules" title="Follow-up rules">
+        </>
+      ),
+    },
+    {
+      id: "follow-up-rules",
+      content: (
+        <>
           <FollowUpRules rules={rules} />
-        </SettingsPanel>
-        <SettingsPanel id="ai" title="AI spending">
+        </>
+      ),
+    },
+    {
+      id: "ai-spending",
+      content: (
+        <>
           <AiSpending
             limit={spend.limit}
             spent={spend.spent}
@@ -209,76 +239,122 @@ async function SettingsPage({
               cost: formatUsd(run.costUsd),
             }))}
           />
-        </SettingsPanel>
-        <SettingsPanel id="cv" title="Master CV">
+        </>
+      ),
+    },
+    {
+      id: "master-cv",
+      content: (
+        <>
           <MasterCvForm initial={masterCv?.text ?? ""} aiReady={Boolean(anthropicApiKey())} />
-        </SettingsPanel>
-        <SettingsPanel id="leads" title="Lead preferences">
-          <p className="mb-3 text-sm">
-            <Link href="/?disqualified=1" className="font-semibold text-accent">
-              See disqualified leads
-            </Link>
-          </p>
-          {hasLeadRules(leadRules) ? null : <p className="mb-3 text-sm text-ink-muted">Add your lead rules. Your AI uses them to score new leads.</p>}
-          <LeadPreferences rules={leadRules} suggestions={leadSuggestions} likes={leadLikes} />
-          <RescoreLeads />
-        </SettingsPanel>
-        <SettingsPanel id="scoring" title="Scoring filter">
+        </>
+      ),
+    },
+    {
+      id: "lead-preferences",
+      content: (
+        <div className="px-3 py-3">
+            <ScoresExplained showCompanyFit={showCompanyFit} />
+            <p className="mb-3 text-sm">
+              <Link href="/?disqualified=1" className="font-semibold text-accent">
+                See disqualified leads
+              </Link>
+            </p>
+            {hasLeadRules(leadRules) ? null : <p className="mb-3 text-sm text-ink-muted">Add your lead rules. Your AI uses them to score new leads.</p>}
+            <LeadPreferences rules={leadRules} suggestions={leadSuggestions} likes={leadLikes} />
+            <RescoreLeads />
+        </div>
+      ),
+    },
+    {
+      id: "scoring-filter",
+      content: (
+        <>
           <ScoringFilterForm
             titles={scoreTitles.join("\n")}
             places={scorePlaces.join("\n")}
           />
-        </SettingsPanel>
-        <SettingsPanel id="process" title="Process steps">
+        </>
+      ),
+    },
+    {
+      id: "process-steps",
+      content: (
+        <>
           <ProcessSteps
             job={templates.job.map((step) => ({ name: step.name, stage: step.stage, label: step.label, interview: step.interview }))}
             fractional={templates.fractional.map((step) => ({ name: step.name, stage: step.stage, label: step.label, interview: step.interview }))}
           />
-        </SettingsPanel>
-        <SettingsPanel id="pipelines" title="Pipelines">
+        </>
+      ),
+    },
+    {
+      id: "pipelines",
+      content: (
+        <>
           <PipelineSettingsForm jobName={pipelines.job} fractionalName={pipelines.fractional} secondEnabled={pipelines.secondEnabled} />
-        </SettingsPanel>
-        <SettingsPanel id="data" title="Data">
-          <ImportLeads />
-          <DemoCards count={demoCount} />
-          <h3 className="mt-4 text-sm font-semibold">Backup</h3>
-          <p className="mt-1 text-sm text-ink-muted">{databaseSizeLabel(databaseBytes)}</p>
-          <a href="/crm/api/backup" className="mt-2 inline-flex text-sm font-semibold text-accent">
-            Download backup
-          </a>
-          <BackupNow />
-          <p className="mt-1 text-sm text-ink-muted">
-            {blobReady
-              ? "Back up now saves a copy in the Blob store. A weekly copy runs every Sunday and keeps the last 8 backups. Google tokens and other secrets are left out."
-              : "Weekly backup needs a Vercel Blob store. Download backup still works, and secrets are left out."}
-          </p>
-          <h3 className="mt-4 text-sm font-semibold">Merge log</h3>
-          {merges.length === 0 ? <p className="mt-1 text-sm text-ink-muted">No merges yet.</p> : null}
-          <ul className="mt-1 flex flex-col gap-1 text-sm">
-            {merges.map((log) => (
-              <li key={log.id}>
-                {when(log.createdAt)} · {log.keepName} kept, {log.dropName} merged{log.undoneAt ? " · undone" : ""}
-              </li>
-            ))}
-          </ul>
-        </SettingsPanel>
-        <SettingsPanel id="notifications" title="Notifications">
+        </>
+      ),
+    },
+    {
+      id: "data",
+      content: (
+        <div className="px-3 py-3">
+            <ImportLeads />
+            <DemoCards count={demoCount} />
+            <h3 className="mt-4 text-sm font-semibold">Backup</h3>
+            <p className="mt-1 text-sm text-ink-muted">{databaseSizeLabel(databaseBytes)}</p>
+            <a href="/crm/api/backup" className="mt-2 inline-flex text-sm font-semibold text-accent">
+              Download backup
+            </a>
+            <BackupNow />
+            <p className="mt-1 text-sm text-ink-muted">
+              {blobReady
+                ? "Back up now saves a copy in the Blob store. A weekly copy runs every Sunday and keeps the last 8 backups. Google tokens and other secrets are left out."
+                : "Weekly backup needs a Vercel Blob store. Download backup still works, and secrets are left out."}
+            </p>
+            <h3 className="mt-4 text-sm font-semibold">Merge log</h3>
+            {merges.length === 0 ? <p className="mt-1 text-sm text-ink-muted">No merges yet.</p> : null}
+            <ul className="mt-1 flex flex-col gap-1 text-sm">
+              {merges.map((log) => (
+                <li key={log.id}>
+                  {when(log.createdAt)} · {log.keepName} kept, {log.dropName} merged{log.undoneAt ? " · undone" : ""}
+                </li>
+              ))}
+            </ul>
+        </div>
+      ),
+    },
+    {
+      id: "notifications",
+      content: (
+        <>
           <NotificationSettings
             morningDigest={settings?.morningDigest ?? true}
             interviewAlerts={settings?.interviewAlerts ?? true}
             followUpCalendar={settings?.followUpCalendar ?? true}
             publicKey={process.env.VAPID_PUBLIC_KEY || null}
           />
-        </SettingsPanel>
-        <SettingsPanel id="updates" title="Updates">
+        </>
+      ),
+    },
+    {
+      id: "updates",
+      content: (
+        <>
           <UpdatesPanel
             current={appVersion()}
             toolsVersion={TOOLS_VERSION}
             release={release}
             workflowUrl={updateWorkflowUrl(process.env.VERCEL_GIT_REPO_OWNER, process.env.VERCEL_GIT_REPO_SLUG)}
           />
-        </SettingsPanel>
-        <SettingsPanel id="about" title="About">
+        </>
+      ),
+    },
+    {
+      id: "about",
+      content: (
+        <>
           <div className="flex flex-col gap-2 px-3 py-3 text-sm">
             <p>Version {appVersion()}</p>
             <a href="https://iquigai.com" target="_blank" rel="noopener noreferrer" className="w-fit text-accent hover:underline">
@@ -288,8 +364,15 @@ async function SettingsPage({
               Request a feature
             </a>
           </div>
-        </SettingsPanel>
-      </div>
+        </>
+      ),
+    },
+  ];
+  return (
+    <div className="mx-auto flex w-full max-w-[1040px] flex-1 flex-col gap-3 px-4 pb-24 pt-4 md:pb-4" style={{ maxWidth: 1040 }}>
+      <AppHeader inboxCount={inboxCount} />
+      <MainNav inboxCount={inboxCount} />
+      <SettingsNav sections={sections} badges={badges} fallback={fallback} notice={preset ? <PresetNotice /> : null} />
       <PhoneNav active="today" overdueCount={due.overdueCount} inboxCount={inboxCount} />
     </div>
   );

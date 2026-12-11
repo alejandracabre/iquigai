@@ -61,7 +61,7 @@ export function TodayList({ items }: { items: TodayItem[] }) {
                   <li
                     key={key}
                     className="rounded-lg border border-line bg-card p-3"
-                    style={item.bucket === "overdue" ? { borderLeft: "3px solid #C4841D" } : undefined}
+                    style={item.bucket === "overdue" ? { borderLeft: "3px solid var(--warning)" } : undefined}
                   >
                     <h3 className="font-semibold">{item.company}</h3>
                     {item.pipelineName ? <p className="text-xs text-ink-muted">{item.pipelineName}</p> : null}

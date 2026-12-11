@@ -43,7 +43,7 @@ export function ConnectionTest({
         Test
       </button>
       {pending ? <span className="text-[13px] text-ink-muted">Checking</span> : null}
-      {result?.ok ? <span className="text-[13px] text-[#2f7d4a]">OK</span> : null}
+      {result?.ok ? <span className="text-[13px] text-success">OK</span> : null}
     </>
   );
 }

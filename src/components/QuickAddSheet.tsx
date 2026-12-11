@@ -55,12 +55,12 @@ export function QuickAddSheet({ pipeline, onClose }: { pipeline: Pipeline; onClo
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 sm:items-center">
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-scrim p-3 sm:items-center">
       <form
         role="dialog"
         aria-modal="true"
         aria-labelledby="quick-add-title"
-        className="w-full max-w-md rounded-lg border border-line bg-card p-4 shadow-paper"
+        className="w-full max-w-md rounded-lg border border-line bg-raised p-4 shadow-paper"
         action={onSubmit}
       >
         <div className="flex items-center justify-between gap-3">

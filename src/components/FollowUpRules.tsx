@@ -8,6 +8,8 @@ import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvi
 import { PIPELINES, STAGES, type Pipeline } from "@/lib/constants";
 import { BASED_ON, BASED_ON_LABELS, GUARD_LABELS, GUARDS, type BasedOn } from "@/lib/follow-ups";
 import { errorText } from "@/lib/error-text";
+import { fieldsDirty, type FieldLike } from "@/lib/settings-nav";
+import { useUnsavedChanges } from "@/components/SettingsNav";
 
 export type RuleRow = {
   id: string;
@@ -65,6 +67,8 @@ function RuleEditor({ rule, onDone }: { rule: RuleRow; onDone?: () => void }) {
   const [activeFrom, setActiveFrom] = useState(rule.active);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  useUnsavedChanges(open && dirty);
   const stages = [...STAGES[pipeline]];
   const creating = rule.id === "";
   if (rule.active !== activeFrom) {
@@ -95,6 +99,7 @@ function RuleEditor({ rule, onDone }: { rule: RuleRow; onDone?: () => void }) {
         guard: guard === "no_reply" || guard === "no_answer" ? guard : null,
         active,
       });
+      setDirty(false);
       if (creating) onDone?.();
       setOpen(false);
       router.refresh();
@@ -126,7 +131,11 @@ function RuleEditor({ rule, onDone }: { rule: RuleRow; onDone?: () => void }) {
         </div>
       )}
       {open ? (
-        <form action={onSubmit} className="flex flex-col gap-2 px-3 pb-3">
+        <form
+          action={onSubmit}
+          className="flex flex-col gap-2 px-3 pb-3"
+          onChange={(event) => setDirty(fieldsDirty(event.currentTarget.elements as unknown as ArrayLike<FieldLike>))}
+        >
           <div className="flex flex-wrap items-center gap-1.5">
             <select name="pipeline" value={pipeline} aria-label="Pipeline" className={field} onChange={(event) => choosePipeline(event.target.value)}>
               {choices.map((item) => (
@@ -164,7 +173,7 @@ function RuleEditor({ rule, onDone }: { rule: RuleRow; onDone?: () => void }) {
             Message
             <input name="message" defaultValue={rule.message} placeholder={creating ? "Why it is due" : ""} required className={`${field} w-full`} />
           </label>
-          {error ? <p className="text-[13px] text-[#b33a3a]">{error}</p> : null}
+          {error ? <p className="text-[13px] text-danger">{error}</p> : null}
           <div className="flex items-center gap-2">
             <button type="submit" disabled={pending} className="inline-flex h-7 cursor-pointer items-center rounded-md bg-accent px-2 text-[13px] font-semibold text-on-accent disabled:opacity-60">
               {pending ? "Saving" : creating ? "Add" : "Save"}

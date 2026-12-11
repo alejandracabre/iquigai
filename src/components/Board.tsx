@@ -15,14 +15,30 @@ import {
 } from "@dnd-kit/core";
 import { movePipeline, moveStage, undoPipelineMove } from "@/app/actions/records";
 import { DISCARDED_STAGE, STAGES, stagesFor } from "@/lib/constants";
-import { passesScoreFilter, sortBoard, sortLeadColumn, stageFromDropId, type BoardCard, type BoardPipeline, type BoardScoreFilter, type BoardSort } from "@/lib/board";
+import { passesScoreFilter, stageFromDropId, type BoardCard, type BoardPipeline, type BoardScoreFilter } from "@/lib/board";
+import {
+  allColumnsValue,
+  COLUMN_SORT_HINTS,
+  COLUMN_SORT_LABELS,
+  columnSortFor,
+  isColumnSort,
+  isDefaultSorting,
+  resetColumnSorts,
+  sortAllColumns,
+  sortChoices,
+  sortColumn,
+  sortOneColumn,
+  type BoardSortPrefs,
+  type ColumnSort,
+} from "@/lib/column-sort";
+import { saveBoardSort } from "@/app/actions/board-sort";
 import { mcpUpdateLabel, type McpChangeNotice } from "@/lib/mcp-changes";
 import { cardsUpdatedLabel, drawerBottomReserve, drawerPhoneNow, mergeNotice, pushToast, splitNotice, toastSpot, toastSpotClass, toastText, subscribeDrawerPhone, type BoardToast } from "@/lib/toast-rules";
 import { Duplicates } from "@/components/Duplicates";
 import { duplicateGroups, otherDuplicate } from "@/lib/duplicates";
 import { displayCompany } from "@/lib/card-links";
 import { defaultTemplate, type TemplateStep } from "@/lib/card-journey";
-import { usePipelineLabels } from "@/components/PipelineProvider";
+import { usePipelineLabels, useShowCompanyFit } from "@/components/PipelineProvider";
 import { moveDestinationLabel, suggestPipelineMove, type PipelineUndo } from "@/lib/pipeline-move";
 import { forwardStep } from "@/lib/steps";
 import { AppHeader, MainNav } from "@/components/AppHeader";
@@ -34,6 +50,7 @@ import { NewCardModal } from "@/components/NewCardModal";
 import { PhoneNav } from "@/components/PhoneNav";
 import { QuickAddSheet } from "@/components/QuickAddSheet";
 import { QuickUpdateSheet } from "@/components/QuickUpdateSheet";
+import { MoveBoxDialog } from "@/components/MoveBoxDialog";
 import { DisqualifiedPanel } from "@/components/DisqualifiedPanel";
 import { RecordDrawer } from "@/components/RecordDrawer";
 import { TableView } from "@/components/TableView";
@@ -94,32 +111,6 @@ function stamp(cards: BoardCard[]): string {
     .join("|");
 }
 
-const SORT_KEY = "ale-crm-board-sort";
-
-function readBoardSort(pipeline: string): BoardSort {
-  try {
-    const parsed = JSON.parse(window.localStorage.getItem(SORT_KEY) ?? "{}") as unknown;
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return "activity";
-    const value = (parsed as Record<string, unknown>)[pipeline];
-    if (value === "activity" || value === "match" || value === "fit" || value === "name") return value;
-  } catch {
-    return "activity";
-  }
-  return "activity";
-}
-
-function writeBoardSort(pipeline: string, mode: BoardSort) {
-  let parsed: Record<string, string> = {};
-  try {
-    const stored = JSON.parse(window.localStorage.getItem(SORT_KEY) ?? "{}") as unknown;
-    if (stored && typeof stored === "object" && !Array.isArray(stored)) parsed = stored as Record<string, string>;
-  } catch {
-    parsed = {};
-  }
-  parsed[pipeline] = mode;
-  window.localStorage.setItem(SORT_KEY, JSON.stringify(parsed));
-}
-
 const VIEW_KEY = "ale-crm-view";
 const viewListeners = new Set<() => void>();
 let viewSnapshot: "kanban" | "table" = "kanban";
@@ -174,6 +165,7 @@ export function Board({
   startDisqualified = false,
   startSearch = false,
   startOpenId = null,
+  sortPrefs: savedSortPrefs = {},
 }: {
   pipeline: BoardPipeline;
   records: BoardCard[];
@@ -189,6 +181,7 @@ export function Board({
   startDisqualified?: boolean;
   startSearch?: boolean;
   startOpenId?: string | null;
+  sortPrefs?: BoardSortPrefs;
 }) {
   const router = useRouter();
   const labels = usePipelineLabels();
@@ -211,8 +204,11 @@ export function Board({
   const [creating, setCreating] = useState(false);
   const [quickAdd, setQuickAdd] = useState(startAdd);
   const [quickId, setQuickId] = useState<string | null>(null);
+  // Card whose "Move to <other pipeline>..." tile option is open.
+  const [moveId, setMoveId] = useState<string | null>(null);
   const [columnIndex, setColumnIndex] = useState(0);
-  const [boardSort, setBoardSort] = useState<BoardSort>("activity");
+  const [sortPrefs, setSortPrefs] = useState<BoardSortPrefs>(savedSortPrefs);
+  const showFit = useShowCompanyFit();
   const [scoreFilter, setScoreFilter] = useState<BoardScoreFilter>("all");
   const [dismissed, setDismissed] = useState(dismissedPairs);
   const [duplicatesOpen, setDuplicatesOpen] = useState(false);
@@ -236,12 +232,6 @@ export function Board({
   if (recordStamp !== nextStamp) {
     setRecordStamp(nextStamp);
     setCards(records);
-  }
-
-  const [sortFor, setSortFor] = useState(pipeline);
-  if (pipeline !== sortFor) {
-    setSortFor(pipeline);
-    setBoardSort(readBoardSort(pipeline));
   }
 
   useEffect(() => {
@@ -335,9 +325,20 @@ export function Board({
       const list = byStage.get(card.stage);
       if (list) list.push(card);
     }
-    for (const [stage, list] of byStage) byStage.set(stage, stage === "Lead" ? sortLeadColumn(list) : sortBoard(list, boardSort));
+    for (const [stage, list] of byStage) byStage.set(stage, sortColumn(list, pipeline === "all" ? "activity" : columnSortFor(sortPrefs, pipeline, stage, showFit)));
     return byStage;
-  }, [cards, pipeline, stages, boardSort, scoreFilter]);
+  }, [cards, pipeline, stages, sortPrefs, scoreFilter, showFit]);
+
+  // Sort choices save to settings, so they follow the owner across devices.
+  function changeSorts(next: BoardSortPrefs) {
+    if (pipeline === "all") return;
+    const previous = sortPrefs;
+    setSortPrefs(next);
+    saveBoardSort(pipeline, next[pipeline] ?? null).catch((error: unknown) => {
+      setSortPrefs(previous);
+      showToast(errorText(error, "Couldn't save that sort."));
+    });
+  }
 
   const activeCard = cards.find((card) => card.id === activeId) ?? null;
   const pendingCard = cards.find((card) => card.id === pendingMove?.id) ?? null;
@@ -349,6 +350,7 @@ export function Board({
   const shownNotice = openCard ? splitNotice(mcpToast, openCard.id).others : mcpToast;
   const toastShowing = Boolean(shownNotice || toasts.length || undoToast || verdictUndo);
   const quickCard = cards.find((card) => card.id === quickId) ?? null;
+  const moveCard = cards.find((card) => card.id === moveId) ?? null;
   const visibleStages = phone && shown === "kanban" ? stages.slice(Math.min(columnIndex, Math.max(stages.length - 1, 0)), Math.min(columnIndex, Math.max(stages.length - 1, 0)) + 1) : stages;
 
   function previewMove(card: BoardCard, stage: string, step: string | null, closedReason: string | null): BoardCard {
@@ -378,6 +380,7 @@ export function Board({
       step: nextStep,
       furthestStep: card.pipeline === "job" ? furthestStep : card.furthestStep,
       closedReason: stage === DISCARDED_STAGE || stage === "Lost" ? closedReason : null,
+      stageEnteredAt: stage !== card.stage ? new Date().toISOString() : card.stageEnteredAt,
     };
   }
 
@@ -587,23 +590,36 @@ export function Board({
       <>
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <label className="flex items-center gap-2">
-          Sort cards by
+          Sort all columns by
           <select
-            aria-label="Sort cards by"
+            aria-label="Sort all columns by"
             className="rounded-lg border border-line bg-card px-2 py-1"
-            value={boardSort}
+            value={allColumnsValue(sortPrefs, pipeline, showFit)}
             onChange={(event) => {
-              const next = event.target.value as BoardSort;
-              setBoardSort(next);
-              writeBoardSort(pipeline, next);
+              const next = event.target.value;
+              if (isColumnSort(next)) changeSorts(sortAllColumns(sortPrefs, pipeline, next));
             }}
           >
-            <option value="activity">Last activity</option>
-            <option value="match">Match rate</option>
-            <option value="fit">Company fit</option>
-            <option value="name">Name</option>
+            {allColumnsValue(sortPrefs, pipeline, showFit) === "mixed" ? (
+              <option value="mixed" disabled>
+                {isDefaultSorting(sortPrefs, pipeline, showFit) ? "Column defaults" : "Set per column"}
+              </option>
+            ) : null}
+            {sortChoices(showFit).map((sort) => (
+              <option key={sort} value={sort} title={COLUMN_SORT_HINTS[sort]}>
+                {COLUMN_SORT_LABELS[sort]}
+              </option>
+            ))}
           </select>
         </label>
+        <button
+          type="button"
+          className="cursor-pointer rounded-lg px-2 py-1 text-sm text-accent hover:underline disabled:cursor-default disabled:text-ink-muted disabled:no-underline"
+          disabled={isDefaultSorting(sortPrefs, pipeline, showFit)}
+          onClick={() => changeSorts(resetColumnSorts(sortPrefs, pipeline))}
+        >
+          Reset to defaults
+        </button>
         <div className="flex flex-wrap gap-1" role="group" aria-label="Match filter">
           {(
             [
@@ -685,6 +701,10 @@ export function Board({
                 fill={phone}
                 collapsed={!phone && (collapsed[pipeline] ?? []).includes(stage)}
                 onToggle={!phone && (stage === "Lead" || stage === DISCARDED_STAGE || stage === "Lost") ? () => toggleCollapsed(pipeline, stage) : undefined}
+                sort={columnSortFor(sortPrefs, pipeline, stage, showFit)}
+                sorts={sortChoices(showFit)}
+                sheet={phone}
+                onSort={(sort: ColumnSort) => changeSorts(sortOneColumn(sortPrefs, pipeline, stage, sort))}
               >
                 {columnCards.map((card) => (
                   <Card
@@ -692,6 +712,7 @@ export function Board({
                     card={card}
                     stages={STAGES[pipeline]}
                     onStageChange={requestMove}
+                    onMovePipeline={(item) => setMoveId(item.id)}
                     onOpen={(item) => setOpenId(item.id)}
                     onQuick={(item) => setQuickId(item.id)}
                     overdue={overdueIds.includes(card.id)}
@@ -719,7 +740,7 @@ export function Board({
         </div>
         <DragOverlay>
           {activeCard ? (
-            <div className="w-72 rounded-lg border border-line bg-card p-3 text-sm shadow-paper">
+            <div className="w-72 rounded-lg border border-line bg-raised p-3 text-sm shadow-paper">
               <p className="font-semibold">{displayCompany(activeCard).title}</p>
               {displayCompany(activeCard).subtitle ? <p>{displayCompany(activeCard).subtitle}</p> : null}
             </div>
@@ -795,6 +816,16 @@ export function Board({
           onClose={() => setQuickId(null)}
           onSaved={applySavedCard}
           onMoved={onPipelineMoved}
+        />
+      ) : null}
+      {moveCard ? (
+        <MoveBoxDialog
+          card={moveCard}
+          onClose={() => setMoveId(null)}
+          onMoved={(next, undo) => {
+            setMoveId(null);
+            onPipelineMoved(next, undo);
+          }}
         />
       ) : null}
       <PhoneNav active="board" onAdd={() => setQuickAdd(true)} overdueCount={overdueCount} inboxCount={inboxCount} />
@@ -923,8 +954,8 @@ function SignalLegend() {
         ?
       </button>
       {open ? (
-        <div role="dialog" aria-label="Color legend" className="absolute right-0 z-30 mt-1 w-72 rounded-lg border border-line bg-card p-3 text-xs shadow-paper">
-          <LegendRow swatch={<span className="inline-block h-3 w-1 rounded-sm" style={{ background: "#C4841D" }} />}>
+        <div role="dialog" aria-label="Color legend" className="absolute right-0 z-30 mt-1 w-72 rounded-lg border border-line bg-raised p-3 text-xs shadow-paper">
+          <LegendRow swatch={<span className="inline-block h-3 w-1 rounded-sm" style={{ background: "var(--warning)" }} />}>
             Amber edge means a follow-up is overdue.
           </LegendRow>
           <LegendRow swatch={<span className="font-medium text-accent-warm">Step</span>}>

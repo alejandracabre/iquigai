@@ -115,7 +115,7 @@ export function DraftsSection({
             New draft ▾
           </button>
           {menuOpen ? (
-            <div role="menu" className="absolute right-0 top-full z-30 mt-1 flex w-56 flex-col rounded-lg border border-line bg-card p-1 shadow-paper">
+            <div role="menu" className="absolute right-0 top-full z-30 mt-1 flex w-56 flex-col rounded-lg border border-line bg-raised p-1 shadow-paper">
               {types.map((type) => (
                 <button key={type} type="button" role="menuitem" className="cursor-pointer rounded-md px-3 py-2 text-left text-sm hover:bg-divider" onClick={() => pick(type)}>
                   {DRAFT_TYPE_LABELS[type]}

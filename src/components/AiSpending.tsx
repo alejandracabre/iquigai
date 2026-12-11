@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { saveAiLimit } from "@/app/actions/ai-spend";
 import { formatUsd } from "@/lib/ai-prices";
 import { errorText } from "@/lib/error-text";
+import { useUnsavedChanges } from "@/components/SettingsNav";
 
 export function AiSpending({
   limit,
@@ -19,12 +20,15 @@ export function AiSpending({
   const [value, setValue] = useState(String(limit));
   const [message, setMessage] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [saved, setSaved] = useState(String(limit));
+  useUnsavedChanges(value !== saved);
 
   async function save() {
     setPending(true);
     setMessage(null);
     try {
       await saveAiLimit(Number(value));
+      setSaved(value);
       setMessage("Saved");
       router.refresh();
     } catch (error) {

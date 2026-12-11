@@ -27,6 +27,17 @@ export function resolveGeneralSettings(row: GeneralRow, env: Env = process.env):
   };
 }
 
+// Off unless the owner turns it on in Settings > Lead preferences.
+export const loadShowCompanyFit = cache(async (): Promise<boolean> => {
+  try {
+    const { db } = await import("@/lib/db");
+    const row = await db.appSetting.findUnique({ where: { id: 1 }, select: { showCompanyFit: true } });
+    return row?.showCompanyFit ?? false;
+  } catch {
+    return false;
+  }
+});
+
 export const loadGeneralSettings = cache(async (): Promise<GeneralSettings> => {
   try {
     const { db } = await import("@/lib/db");
