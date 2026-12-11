@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { movePipeline } from "@/app/actions/records";
-import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvider";
+import { usePipelineLabels, useSecondPipeline, useStageNames } from "@/components/PipelineProvider";
 import { StageChips } from "@/components/StageChips";
 import type { BoardCard } from "@/lib/board";
 import {
@@ -33,6 +33,7 @@ export function MovePipelineControl({
   hideButton?: boolean;
 }) {
   const pipelineNames = usePipelineLabels();
+  const names = useStageNames();
   const second = useSecondPipeline();
   const destination = otherPipeline(card.pipeline);
   const suggested = suggestPipelineMove(card.pipeline, card.stage);
@@ -112,7 +113,7 @@ export function MovePipelineControl({
       <p className="text-sm font-semibold">{moveButtonLabel(card.pipeline, pipelineNames)}</p>
       <div className="flex flex-col gap-1 text-sm">
         Stage
-        <StageChips stages={columnsFor(destination)} value={stage} onChange={chooseStage} />
+        <StageChips stages={columnsFor(destination)} value={stage} onChange={chooseStage} label={(item) => names.stage(destination, item)} />
       </div>
       {labels.length ? (
         <label className="flex flex-col gap-1 text-sm">

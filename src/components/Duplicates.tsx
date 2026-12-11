@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { dismissDuplicate, mergeDuplicates, undoDuplicateMerge } from "@/app/actions/duplicates";
-import { usePipelineLabels } from "@/components/PipelineProvider";
+import { usePipelineLabels, useStageNames, type StageNamer } from "@/components/PipelineProvider";
 import type { Pipeline } from "@/lib/constants";
 import { closedLeadChoice, fieldConflicts, type DuplicateGroup, type FieldConflict } from "@/lib/duplicates";
 import { displayCompany } from "@/lib/card-links";
@@ -28,6 +28,7 @@ export function Duplicates({
   onDismissed: (key: string) => void;
 }) {
   const labels = usePipelineLabels();
+  const names = useStageNames();
   const [groupId, setGroupId] = useState<string | null>(null);
   const [undo, setUndo] = useState<{ logId: string; keepName: string; dropName: string } | null>(null);
   const reviewed = groups.find((item) => item.members.some((member) => member.id === reviewId)) ?? null;
@@ -53,7 +54,7 @@ export function Duplicates({
                 <ul className="mt-1">
                   {item.members.map((member) => (
                     <li key={member.id}>
-                      {member.company || member.name} · {member.stage}
+                      {member.company || member.name} · {names.stage(member.pipeline, member.stage)}
                       {item.crossPipeline ? ` · ${pipelineLabel(member.pipeline, labels)}` : ""}
                     </li>
                   ))}
@@ -146,6 +147,8 @@ function MergeDialog({
     })),
   );
   const [reopen, setReopen] = useState<boolean | null>(prompt ? null : false);
+  const names = useStageNames();
+  const leadName = names.stage(members[0]?.pipeline ?? "job", "Lead");
   const [keepId, setKeepId] = useState(prompt ? "" : (members[0]?.id ?? ""));
   const [dropId, setDropId] = useState(prompt ? "" : (members.find((member) => member.id !== members[0]?.id)?.id ?? ""));
   const keep = records.find((card) => card.id === keepId);
@@ -217,10 +220,10 @@ function MergeDialog({
         </div>
         {prompt && reopen === null ? (
           <div className="mt-3 flex flex-col gap-2">
-            <p className="text-sm">Reopen as Lead with the new roles, or keep it closed?</p>
+            <p className="text-sm">Reopen as {leadName} with the new roles, or keep it closed?</p>
             <div className="flex flex-wrap gap-2">
               <button type="button" className="cursor-pointer rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => chooseReopen(true)}>
-                Reopen as Lead
+                Reopen as {leadName}
               </button>
               <button type="button" className="cursor-pointer rounded-lg border border-line px-3 py-1.5 text-sm" onClick={() => chooseReopen(false)}>
                 Keep it closed
@@ -235,7 +238,7 @@ function MergeDialog({
             <select className="mt-1 w-full rounded-lg border border-line px-2 py-1.5" value={keepId} onChange={(event) => setKeepId(event.target.value)}>
               {members.map((member) => (
                 <option key={member.id} value={member.id}>
-                  {labelOf(records, member)}
+                  {labelOf(records, member, names)}
                 </option>
               ))}
             </select>
@@ -245,7 +248,7 @@ function MergeDialog({
             <select className="mt-1 w-full rounded-lg border border-line px-2 py-1.5" value={dropId} onChange={(event) => setDropId(event.target.value)}>
               {members.filter((member) => member.id !== keepId).map((member) => (
                 <option key={member.id} value={member.id}>
-                  {labelOf(records, member)}
+                  {labelOf(records, member, names)}
                 </option>
               ))}
             </select>
@@ -324,8 +327,8 @@ function pipelineLabel(pipeline: string, labels: Record<Pipeline, string>): stri
   return pipeline === "job" || pipeline === "fractional" ? labels[pipeline] : pipeline;
 }
 
-function labelOf(records: BoardCard[], member: { id: string; company: string | null; name: string; stage: string }): string {
+function labelOf(records: BoardCard[], member: { id: string; pipeline: string; company: string | null; name: string; stage: string }, names: StageNamer): string {
   const card = records.find((item) => item.id === member.id);
   const title = card ? displayCompany(card).title : member.company || member.name;
-  return `${title} · ${member.stage}`;
+  return `${title} · ${names.stage(member.pipeline, member.stage)}`;
 }

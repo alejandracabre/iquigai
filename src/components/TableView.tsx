@@ -8,7 +8,7 @@ import { LeadVerdict } from "@/components/LeadVerdict";
 import { EnrichFlow } from "@/components/EnrichFlow";
 import { ImportLeads } from "@/components/ImportLeads";
 import { MatchFlow } from "@/components/MatchRate";
-import { usePipelineLabels, useSecondPipeline, useShowCompanyFit } from "@/components/PipelineProvider";
+import { usePipelineLabels, useSecondPipeline, useShowCompanyFit, useStageNames } from "@/components/PipelineProvider";
 import { SCORE_HELP } from "@/lib/scores";
 import { RESEARCH_SOURCES, STAGES, isInactiveRecord, stagesFor, type Pipeline } from "@/lib/constants";
 import { formatDisplayDate, isOnOrBeforeToday, torontoNoon } from "@/lib/dates";
@@ -130,6 +130,7 @@ export function TableView({
   highlightIds?: string[];
 }) {
   const labels = usePipelineLabels();
+  const names = useStageNames();
   const showFit = useShowCompanyFit();
   const second = useSecondPipeline();
   const [query, setQuery] = useState("");
@@ -339,7 +340,7 @@ export function TableView({
           <option value="">Any stage</option>
           {stages.map((item) => (
             <option key={item} value={item}>
-              {item}
+              {pipeline === "all" ? names.anyStage(item) : names.stage(pipeline, item)}
             </option>
           ))}
         </select>
@@ -471,7 +472,7 @@ export function TableView({
                   >
                     {stagesFor(card.pipeline).map((item) => (
                       <option key={item} value={item}>
-                        {item}
+                        {names.stage(card.pipeline, item)}
                       </option>
                     ))}
                     </select>
@@ -482,7 +483,7 @@ export function TableView({
                       <span className="ml-2 text-xs text-ink-muted">{card.step}</span>
                     ) : null}
                     {card.pipeline === "job" && card.stage === "Discarded" && (card.closedReason || card.furthestStep) ? (
-                      <span className="ml-2 text-xs text-ink-muted">{[card.closedReason, card.furthestStep].filter(Boolean).join(" · ")}</span>
+                      <span className="ml-2 text-xs text-ink-muted">{[card.closedReason ? names.reason(card.pipeline, card.closedReason) : null, card.furthestStep].filter(Boolean).join(" · ")}</span>
                     ) : null}
                   </td>
                 <td className="border-b border-line px-3 py-2 ">{card.matchRate ?? ""}</td>

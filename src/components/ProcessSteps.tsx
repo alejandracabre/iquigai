@@ -1,5 +1,6 @@
 "use client";
 
+import { useStageNames } from "@/components/PipelineProvider";
 import { useState } from "react";
 import { saveProcess } from "@/app/actions/journey";
 import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvider";
@@ -31,6 +32,7 @@ function PipelineEditor({ pipeline, initial }: { pipeline: Pipeline; initial: Dr
   const [baseline, setBaseline] = useState(() => JSON.stringify(initial));
   useUnsavedChanges(JSON.stringify(steps) !== baseline);
   const stages = stagesFor(pipeline);
+  const names = useStageNames();
 
   function move(from: number, to: number) {
     if (to < 0 || to >= steps.length || from === to) return;
@@ -81,7 +83,7 @@ function PipelineEditor({ pipeline, initial }: { pipeline: Pipeline; initial: Dr
             <select aria-label="Stage" className={inputClass} value={step.stage} onChange={(event) => update(index, { stage: event.target.value })}>
               {stages.map((stage) => (
                 <option key={stage} value={stage}>
-                  {stage}
+                  {names.stage(pipeline, stage)}
                 </option>
               ))}
             </select>

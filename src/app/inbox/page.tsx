@@ -1,3 +1,5 @@
+import { CLASSIC_STAGE_NAMES, reasonLabel, stageLabel, type StageNames } from "@/lib/stage-names";
+import { loadStageNames } from "@/lib/stage-names-store";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { formatInTimeZone } from "date-fns-tz";
@@ -23,15 +25,16 @@ export default function Inbox() {
 
 async function InboxPage() {
   await connection();
-  const [rows, due, inboxCount, settings] = await Promise.all([
+  const [rows, due, inboxCount, settings, stageNames] = await Promise.all([
     db.suggestion.findMany({ where: { status: "pending" }, orderBy: { sourceDate: "desc" } }),
     loadDue(),
     pendingSuggestionCount(),
     loadPipelineSettings(),
+    loadStageNames(),
   ]);
   const items = sortQueueByScore(
     rows.flatMap((row) => {
-      const item = toItem(row);
+      const item = toItem(row, stageNames);
       if (!item) return [];
       if (!settings.secondEnabled && item.pipeline === "fractional") return [];
       return [item];
@@ -61,14 +64,15 @@ function toItem(row: {
   leadVerdict: string | null;
   leadReasons: string;
   leadConfidence: string | null;
-}): InboxItem | null {
+}, stageNames: StageNames = CLASSIC_STAGE_NAMES): InboxItem | null {
   if (!KINDS.has(row.kind as InboxKind)) return null;
   const payload = readPayload(row.payload);
   const company = payload.company || row.sourceSubject || "Suggestion";
   const when = row.sourceDate ? formatInTimeZone(row.sourceDate, TIMEZONE, "MMM d, h:mm a") : "Date not set";
+  const where = payload.pipeline === "fractional" ? "fractional" : "job";
   const summary =
     row.kind === "move_card"
-      ? `Move to ${payload.stage || "the next column"}${payload.closedReason ? `, ${payload.closedReason}` : ""}`
+      ? `Move to ${payload.stage ? stageLabel(stageNames, where, payload.stage) : "the next column"}${payload.closedReason ? `, ${reasonLabel(stageNames, where, payload.closedReason)}` : ""}`
       : row.kind === "new_lead"
         ? payload.role || row.sourceSubject || "Create a lead"
         : row.kind === "log_touch"

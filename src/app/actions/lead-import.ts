@@ -1,5 +1,6 @@
 "use server";
 
+import { loadStageNames } from "@/lib/stage-names-store";
 import { readdirSync } from "node:fs";
 import path from "node:path";
 import { revalidatePath } from "next/cache";
@@ -29,7 +30,8 @@ export async function previewLeadFile(name: string) {
 }
 
 export async function previewLeadCsv(csv: string) {
-  const rows = previewLeads(parseLeadCsv(csv), await existingLeads());
+  const [existing, names] = await Promise.all([existingLeads(), loadStageNames()]);
+  const rows = previewLeads(parseLeadCsv(csv), existing, names);
   return { rows, counts: previewCounts(rows) };
 }
 
@@ -134,6 +136,7 @@ async function existingLeads() {
     select: {
       id: true,
       name: true,
+      pipeline: true,
       stage: true,
       closedReason: true,
       jobDescriptions: { select: { url: true } },
@@ -145,6 +148,7 @@ async function existingLeads() {
     company: record.company,
     name: record.name,
     website: record.website,
+    pipeline: record.pipeline,
     stage: record.stage,
     closedReason: record.closedReason,
     aliases: parseAliases(record.aliases),

@@ -472,6 +472,8 @@ model AppSetting {
   boardSort    Json?
   // Company fit is an optional research estimate. Hidden unless turned on.
   showCompanyFit Boolean @default(false)
+  // Custom column and closing reason names per pipeline: { job: { stages: { Lead: "Seeds" }, reasons: {} } }
+  stageNames   Json?
 }
 
 model AiSetting {

@@ -2,10 +2,12 @@ export function StageChips({
   stages,
   value,
   onChange,
+  label = (stage) => stage,
 }: {
   stages: readonly string[];
   value: string;
   onChange: (stage: string) => void;
+  label?: (stage: string) => string;
 }) {
   return (
     <div className="flex flex-wrap gap-1.5" role="group" aria-label="Stage">
@@ -17,7 +19,7 @@ export function StageChips({
           className={`cursor-pointer rounded-full px-2.5 py-1 text-xs ${value === stage ? "bg-accent text-on-accent" : "border border-line"}`}
           onClick={() => onChange(stage)}
         >
-          {stage}
+          {label(stage)}
         </button>
       ))}
     </div>

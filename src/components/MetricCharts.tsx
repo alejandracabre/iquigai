@@ -57,7 +57,7 @@ export function OutcomesChart({ rows }: { rows: CountRow[] }) {
         <Tooltip contentStyle={tip} />
         <Legend wrapperStyle={{ color: "var(--text)", fontSize: 12 }} />
         {rows.map((row) => (
-          <Bar key={row.label} dataKey={row.label} stackId="end" fill={outcomeColor(row.label)} />
+          <Bar key={row.label} dataKey={row.label} stackId="end" fill={outcomeColor(row.key ?? row.label)} />
         ))}
       </BarChart>
     </ResponsiveContainer>

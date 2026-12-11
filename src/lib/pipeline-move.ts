@@ -35,8 +35,9 @@ export function stageMenu(
   stages: readonly string[],
   second: boolean,
   labels = pipelineLabels(),
+  stageName: (stage: string) => string = (stage) => stage,
 ): StageMenuItem[] {
-  const items = stages.map((stage) => ({ value: stage, label: stage }));
+  const items = stages.map((stage) => ({ value: stage, label: stageName(stage) }));
   if (second) items.push({ value: MOVE_OPTION, label: moveMenuLabel(pipeline, labels) });
   return items;
 }

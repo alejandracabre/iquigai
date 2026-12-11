@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { saveFollowUpRule, setFollowUpRuleActive } from "@/app/actions/follow-ups";
 import { connectionButtonClass } from "@/components/ConnectionTest";
-import { usePipelineLabels, useSecondPipeline } from "@/components/PipelineProvider";
+import { usePipelineLabels, useSecondPipeline, useStageNames } from "@/components/PipelineProvider";
 import { PIPELINES, STAGES, type Pipeline } from "@/lib/constants";
 import { BASED_ON, BASED_ON_LABELS, GUARD_LABELS, GUARDS, type BasedOn } from "@/lib/follow-ups";
 import { errorText } from "@/lib/error-text";
@@ -57,6 +57,7 @@ export function FollowUpRules({ rules }: { rules: RuleRow[] }) {
 
 function RuleEditor({ rule, onDone }: { rule: RuleRow; onDone?: () => void }) {
   const router = useRouter();
+  const names = useStageNames();
   const labels = usePipelineLabels();
   const second = useSecondPipeline();
   const choices = second ? PIPELINES : PIPELINES.filter((item) => item === "job");
@@ -115,7 +116,7 @@ function RuleEditor({ rule, onDone }: { rule: RuleRow; onDone?: () => void }) {
       {creating ? null : (
         <div className="flex h-10 items-center gap-2 px-3" style={{ height: 40 }}>
           <button type="button" className="min-w-0 flex-1 cursor-pointer truncate text-left text-[13px]" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
-            <span className={rule.active ? "text-ink" : "text-ink-muted"}>{ruleLine(rule, labels)}</span>
+            <span className={rule.active ? "text-ink" : "text-ink-muted"}>{ruleLine(rule, labels, names.stage)}</span>
           </button>
           <button
             type="button"
@@ -147,7 +148,7 @@ function RuleEditor({ rule, onDone }: { rule: RuleRow; onDone?: () => void }) {
             <select name="stage" value={stages.find((item) => item === stage) ?? stages[0]} aria-label="Stage" className={field} onChange={(event) => setStage(event.target.value)}>
               {stages.map((item) => (
                 <option key={item} value={item}>
-                  {item}
+                  {names.stage(pipeline, item)}
                 </option>
               ))}
             </select>
@@ -190,11 +191,11 @@ function RuleEditor({ rule, onDone }: { rule: RuleRow; onDone?: () => void }) {
   );
 }
 
-function ruleLine(rule: RuleRow, labels: Record<Pipeline, string>): string {
+function ruleLine(rule: RuleRow, labels: Record<Pipeline, string>, stageName: (pipeline: string, stage: string) => string): string {
   const pipeline = labels[rule.pipeline === "fractional" ? "fractional" : "job"];
   const step = rule.step ? `${rule.step} · ` : "";
   const guard = rule.guard === "no_reply" || rule.guard === "no_answer" ? GUARD_LABELS[rule.guard] : GUARD_LABELS.always;
-  return `${pipeline} · ${rule.stage} · ${step}${rule.days} ${rule.days === 1 ? "day" : "days"} ${afterPhrase(rule.basedOn)} · ${guard}`;
+  return `${pipeline} · ${stageName(rule.pipeline, rule.stage)} · ${step}${rule.days} ${rule.days === 1 ? "day" : "days"} ${afterPhrase(rule.basedOn)} · ${guard}`;
 }
 
 function afterPhrase(basedOn: string): string {

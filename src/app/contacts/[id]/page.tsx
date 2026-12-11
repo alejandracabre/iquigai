@@ -1,3 +1,5 @@
+import { stageLabel } from "@/lib/stage-names";
+import { loadStageNames } from "@/lib/stage-names-store";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { connection } from "next/server";
@@ -25,12 +27,13 @@ export default function PersonRoute({ params }: { params: Promise<{ id: string }
 async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
   await connection();
   const { id } = await params;
-  const [person, inboxCount, settings, records, companies] = await Promise.all([
+  const [person, inboxCount, settings, records, companies, stageNames] = await Promise.all([
     getPerson(id),
     pendingSuggestionCount(),
     loadPipelineSettings(),
     db.record.findMany({ where: { demo: false }, select: { id: true, name: true, pipeline: true , org: true }, orderBy: { org: { name: "asc" } } }).then((rows) => rows.map(cardView)),
     companyOptions(),
+    loadStageNames(),
   ]);
   if (!person) notFound();
   const label = (iso: string | null) => (iso ? formatDisplayDate(new Date(iso)) : null);
@@ -54,7 +57,9 @@ async function PersonPage({ params }: { params: Promise<{ id: string }> }) {
             id: link.record.id,
             name: link.record.company || link.record.name,
             pipeline: pipelineName(link.record.pipeline),
-            stage: link.record.step ? `${link.record.stage} · ${link.record.step}` : link.record.stage,
+            stage: link.record.step
+              ? `${stageLabel(stageNames, link.record.pipeline, link.record.stage)} · ${link.record.step}`
+              : stageLabel(stageNames, link.record.pipeline, link.record.stage),
           },
         }))}
         history={person.history.map((item) => ({ ...item, dateLabel: label(item.date) ?? "" }))}

@@ -1,6 +1,8 @@
 import { anthropicApiKey } from "@/lib/anthropic-key";
 import { databaseHost, previewReadOnly } from "@/lib/database-host";
 import type { HeaderStatus } from "@/lib/header-status";
+// Type only: stage-names imports constants, which imports this file.
+import type { StageNames } from "@/lib/stage-names";
 import { CRM_BASE_PATH, resolveAllowedOrigins, resolvePublicAddress, type PublicAddressSource } from "@/lib/public-address";
 
 export type CrmConfig = {
@@ -55,6 +57,7 @@ export type PublicCrmConfig = Pick<CrmConfig, "name" | "ownerSiteUrl" | "fractio
   status: HeaderStatus;
   readOnly: boolean;
   showCompanyFit: boolean;
+  stageNames: StageNames;
 };
 
 export function publicCrmConfig(env: Env = process.env): PublicCrmConfig {
@@ -70,6 +73,7 @@ export function publicCrmConfig(env: Env = process.env): PublicCrmConfig {
     status: { ai: "not_connected", google: "optional" },
     readOnly: previewReadOnly(databaseHost(env.DATABASE_URL), env.CRM_PRODUCTION_HOST, env.VERCEL_ENV),
     showCompanyFit: false,
+    stageNames: { job: { stages: {}, reasons: {} }, fractional: { stages: {}, reasons: {} } },
   };
 }
 
